@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bussimulator — Marcelo</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b1e33;font-family:Arial,Helvetica,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  #jeu{position:fixed;inset:0}
+  #jeu canvas{display:block}
+  #pluie-lentille{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .goutte{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(180,220,255,.35) 55%,rgba(120,180,230,.12));box-shadow:inset 0 0 3px rgba(255,255,255,.8)}
+  #hud{position:absolute;inset:0;pointer-events:none;color:#fff}
+  #titre{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-weight:900;font-style:italic;font-size:clamp(18px,4.5vw,34px);text-shadow:0 2px 0 #b35400,0 4px 10px rgba(0,0,0,.6);white-space:nowrap}
+  #titre .jaune{color:#ffc400}
+  #infos{position:absolute;top:12px;left:12px;background:rgba(6,25,45,.65);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.5}
+  #infos b{color:#ffc400}
+  #message{position:absolute;top:16%;left:50%;transform:translateX(-50%);background:rgba(6,25,45,.85);border:2px solid #ffc400;border-radius:14px;padding:10px 18px;font-size:clamp(15px,3.5vw,20px);font-weight:bold;text-align:center;opacity:0;transition:opacity .25s;max-width:92vw}
+  #cockpit{position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none}
+  #tableau{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,#2b3440,#141a22 40%,#0c1016);border-top:4px solid #3d4856;border-radius:50% 50% 0 0/28px 28px 0 0;box-shadow:0 -12px 30px rgba(0,0,0,.55)}
+  #volant{position:absolute;left:50%;bottom:-16%;width:min(46vw,340px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;border:min(4.2vw,30px) solid #1c232e;box-shadow:inset 0 0 0 4px #39434f,0 10px 24px rgba(0,0,0,.6);background:radial-gradient(circle at 50% 50%,#232c38 0 26%,transparent 27%)}
+  #volant:before,#volant:after{content:"";position:absolute;left:50%;top:50%;background:#1c232e;border-radius:8px}
+  #volant:before{width:88%;height:9%;transform:translate(-50%,-50%)}
+  #volant:after{width:9%;height:46%;transform:translate(-50%,4%)}
+  #logo-volant{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:17%;aspect-ratio:1;border:3px solid #cfd8e3;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,3.4vw,24px);background:#141a22;z-index:2}
+  #compteur{position:absolute;left:50%;bottom:56%;transform:translateX(-50%);background:#0a1522;border:2px solid #2e86c1;border-radius:10px;padding:2px 16px;text-align:center;box-shadow:0 0 14px rgba(46,134,193,.55)}
+  #vitesse{font-size:clamp(24px,6vw,40px);font-weight:900;line-height:1}
+  #compteur small{color:#7fd0ff;font-size:11px;letter-spacing:1px}
+  #gps{position:absolute;right:3%;bottom:52%;width:min(30vw,190px);aspect-ratio:4/3;background:#e8f3e2;border:5px solid #141a22;border-radius:10px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.5)}
+  #gps canvas{width:100%;height:100%}
+  #retro{position:absolute;left:2.5%;bottom:96%;width:min(24vw,150px);aspect-ratio:3/4.4;border:6px solid #141a22;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#5d7d99 0 45%,#454e59 46% 100%);box-shadow:0 8px 18px rgba(0,0,0,.5)}
+  #retro .route{position:absolute;left:38%;bottom:0;width:24%;height:56%;background:#2e353e;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
+  #retro .bus{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);font-size:clamp(20px,5vw,34px)}
+  .bouton{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,30,55,.55);border:2px solid rgba(255,255,255,.65);color:#fff;font-size:30px;width:74px;height:74px}
+  .bouton:active,.bouton.actif{background:rgba(255,196,0,.75);color:#10233c}
+  #btn-gauche{left:14px;bottom:120px}
+  #btn-droite{left:104px;bottom:120px}
+  #btn-gaz{right:14px;bottom:196px;background:rgba(20,120,50,.55)}
+  #btn-frein{right:14px;bottom:104px;background:rgba(170,30,30,.55)}
+  #btn-porte{right:104px;bottom:104px;font-size:15px;font-weight:bold;border-radius:16px;width:82px}
+  #btn-pluie{right:14px;top:64px;width:56px;height:56px;font-size:24px}
+  @media (max-width:650px){
+    #infos{font-size:12px;padding:6px 9px}
+    .bouton{width:66px;height:66px}
+    #btn-gauche{bottom:96px}#btn-droite{bottom:96px;left:96px}
+    #btn-gaz{bottom:172px}#btn-frein{bottom:92px}#btn-porte{bottom:92px;right:92px}
+  }
+</style>
+</head>
+<body>
+<div id="jeu">
+  <div id="pluie-lentille"></div>
+  <div id="hud">
+    <div id="titre"><span class="jaune">BUS</span>SIMULATOR 🚌</div>
+    <div id="infos">🚌 Passagers : <b id="passagers">0</b><br>⭐ Points : <b id="points">0</b><br>🚏 Prochain arrêt : <b id="distance">—</b></div>
+    <div id="message"></div>
+    <div id="cockpit">
+      <div id="retro"><div class="route"></div><div class="bus">🚌</div></div>
+      <div id="tableau"></div>
+      <div id="compteur"><div id="vitesse">0</div><small>km/h</small></div>
+      <div id="gps"><canvas id="gps-canvas" width="220" height="165"></canvas></div>
+      <div id="volant"><div id="logo-volant">🚌</div></div>
+    </div>
+    <div class="bouton" id="btn-gauche">◀</div>
+    <div class="bouton" id="btn-droite">▶</div>
+    <div class="bouton" id="btn-gaz">▲</div>
+    <div class="bouton" id="btn-frein">▼</div>
+    <div class="bouton" id="btn-porte">PORTE</div>
+    <div class="bouton" id="btn-pluie" title="Pluie on/off">🌧️</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   CITY BUS SIMULATOR 3D — HTML + CSS + JavaScript + Three.js
+   Méthode "phases" : 1) boîtes  2) formes  3) matériaux
+   4) détails  5) lumière + pluie + gouttes sur la lentille.
+   Clavier : flèches / WASD-ZQSD, Espace = porte, R = pluie.
+   ============================================================ */
+
+/* ---------- Scène, caméra, lumière (phase 5 dès le départ) ---------- */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5d6);
+scene.fog = new THREE.Fog(0x9db8cc, 60, 340);
+
+const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.1, 600);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById("jeu").prepend(renderer.domElement);
+
+const soleil = new THREE.DirectionalLight(0xfff2d8, 1.15);
+soleil.position.set(60, 90, 40);
+soleil.castShadow = true;
+soleil.shadow.mapSize.set(2048, 2048);
+soleil.shadow.camera.left = -70; soleil.shadow.camera.right = 70;
+soleil.shadow.camera.top = 70; soleil.shadow.camera.bottom = -70;
+scene.add(soleil);
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x3d5a3a, 0.75));
+
+addEventListener("resize", function(){
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- Textures dessinées en code (phase 3 : matériaux) ---------- */
+function textureImmeuble(couleurBase, fenetres){
+  const c = document.createElement("canvas"); c.width = 128; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = couleurBase; g.fillRect(0,0,128,256);
+  for(let y=10;y<240;y+=22){
+    for(let x=10;x<115;x+=22){
+      g.fillStyle = Math.random()<0.35 ? "#ffe9a3" : fenetres;
+      g.fillRect(x,y,14,15);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+function textureRoute(){
+  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#33373d"; g.fillRect(0,0,256,256);
+  // grain d'asphalte mouillé
+  for(let i=0;i<2600;i++){
+    g.fillStyle = Math.random()<0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.16)";
+    g.fillRect(Math.random()*256, Math.random()*256, 2, 2);
+  }
+  g.fillStyle = "#f2f2f2";
+  g.fillRect(6,0,5,256); g.fillRect(245,0,5,256);          // bords
+  g.fillRect(84,10,5,90); g.fillRect(167,10,5,90);          // voies (pointillés)
+  g.fillRect(125,0,6,256);                                   // centre
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function textureTrottoir(){
+  const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#9aa3ab"; g.fillRect(0,0,128,128);
+  g.strokeStyle = "#7c858e"; g.lineWidth = 3;
+  g.strokeRect(0,0,128,64); g.strokeRect(0,64,128,64);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/* ---------- Le monde : avenue droite en boucle ---------- */
+const LONGUEUR = 1200;            // longueur du circuit (m)
+const LARGEUR_ROUTE = 15;
+const monde = new THREE.Group();
+scene.add(monde);
+
+const texRoute = textureRoute();
+texRoute.repeat.set(1, LONGUEUR/14);
+const route = new THREE.Mesh(
+  new THREE.PlaneGeometry(LARGEUR_ROUTE, LONGUEUR),
+  new THREE.MeshStandardMaterial({map:texRoute, roughness:0.35, metalness:0.25})
+);
+route.rotation.x = -Math.PI/2;
+route.position.z = -LONGUEUR/2;
+route.receiveShadow = true;
+monde.add(route);
+
+const texTrot = textureTrottoir();
+texTrot.repeat.set(1, LONGUEUR/6);
+[-1,1].forEach(function(cote){
+  const trottoir = new THREE.Mesh(
+    new THREE.BoxGeometry(5, 0.22, LONGUEUR),
+    new THREE.MeshStandardMaterial({map:texTrot, roughness:0.6})
+  );
+  trottoir.position.set(cote*(LARGEUR_ROUTE/2+2.5), 0.11, -LONGUEUR/2);
+  trottoir.receiveShadow = true;
+  monde.add(trottoir);
+  const herbe = new THREE.Mesh(
+    new THREE.PlaneGeometry(90, LONGUEUR),
+    new THREE.MeshStandardMaterial({color:0x3f8f4a, roughness:1})
+  );
+  herbe.rotation.x = -Math.PI/2;
+  herbe.position.set(cote*(LARGEUR_ROUTE/2+5+45), -0.02, -LONGUEUR/2);
+  monde.add(herbe);
+});
+
+/* Immeubles des deux côtés (phases 1+2+3) */
+const PALETTES = [
+  ["#8fa8bf","#33506e"],["#c9b8a3","#5a4a38"],["#7d94ad","#2c4258"],
+  ["#b5c4cf","#48657e"],["#a89a8c","#54463a"],["#93a7ba","#31495e"]
+];
+const materiauxImmeubles = PALETTES.map(function(p){
+  return new THREE.MeshStandardMaterial({map:textureImmeuble(p[0],p[1]), roughness:0.85});
+});
+for(let z=10; z<LONGUEUR; z+=16){
+  [-1,1].forEach(function(cote){
+    if(Math.random()<0.12) return;
+    const h = 16 + Math.random()*38;
+    const l = 10 + Math.random()*7;
+    const immeuble = new THREE.Mesh(
+      new THREE.BoxGeometry(l, h, 12),
+      materiauxImmeubles[Math.floor(Math.random()*materiauxImmeubles.length)]
+    );
+    immeuble.position.set(cote*(LARGEUR_ROUTE/2+7.5+l/2), h/2, -z);
+    immeuble.castShadow = true;
+    monde.add(immeuble);
+  });
+}
+
+/* Palmiers + lampadaires (phase 4 : détails) */
+const matTronc = new THREE.MeshStandardMaterial({color:0x7a5a3a, roughness:1});
+const matFeuilles = new THREE.MeshStandardMaterial({color:0x2e8b3a, roughness:0.9});
+function palmier(x,z){
+  const grp = new THREE.Group();
+  const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.24,5.4,7), matTronc);
+  tronc.position.y = 2.7; tronc.rotation.z = 0.06; tronc.castShadow = true;
+  grp.add(tronc);
+  for(let i=0;i<7;i++){
+    const feuille = new THREE.Mesh(new THREE.ConeGeometry(0.32,3.4,5), matFeuilles);
+    const a = i/7*Math.PI*2;
+    feuille.position.set(Math.cos(a)*1.25, 5.7, Math.sin(a)*1.25);
+    feuille.rotation.z = Math.cos(a)*1.15;
+    feuille.rotation.x = -Math.sin(a)*1.15;
+    grp.add(feuille);
+  }
+  grp.position.set(x,0,z);
+  monde.add(grp);
+}
+const matPoteau = new THREE.MeshStandardMaterial({color:0x39434f, roughness:0.6, metalness:0.5});
+function lampadaire(x,z){
+  const grp = new THREE.Group();
+  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,6,6), matPoteau);
+  poteau.position.y = 3; grp.add(poteau);
+  const bras = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.1,0.1), matPoteau);
+  bras.position.set(x>0?-0.8:0.8, 6, 0); grp.add(bras);
+  const lampe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22,10,10),
+    new THREE.MeshStandardMaterial({color:0xfff6c9, emissive:0xffedb0, emissiveIntensity:0.9})
+  );
+  lampe.position.set(x>0?-1.55:1.55, 5.9, 0); grp.add(lampe);
+  grp.position.set(x,0,z);
+  monde.add(grp);
+}
+for(let z=14; z<LONGUEUR; z+=26){
+  palmier(-(LARGEUR_ROUTE/2+3.4), -z);
+  palmier( (LARGEUR_ROUTE/2+3.4), -z-13);
+  lampadaire(-(LARGEUR_ROUTE/2+0.7), -z-6);
+  lampadaire( (LARGEUR_ROUTE/2+0.7), -z-19);
+}
+
+/* ---------- Arrêts de bus ---------- */
+const ARRETS_Z = [180, 460, 740, 1020];
+const arrets = ARRETS_Z.map(function(z){
+  const grp = new THREE.Group();
+  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,3.1,6), matPoteau);
+  poteau.position.y = 1.55; grp.add(poteau);
+  const panneau = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95,0.95,0.07),
+    new THREE.MeshStandardMaterial({color:0x1565c0, emissive:0x0d47a1, emissiveIntensity:0.35})
+  );
+  panneau.position.y = 3.1; grp.add(panneau);
+  // abribus
+  const toit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7,0.09,4.6),
+    new THREE.MeshStandardMaterial({color:0x24425f, roughness:0.5})
+  );
+  toit.position.set(1.5,2.55,0); toit.castShadow = true; grp.add(toit);
+  const banc = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5,0.09,4),
+    new THREE.MeshStandardMaterial({color:0x8a6a45, roughness:0.9})
+  );
+  banc.position.set(1.7,0.55,0); grp.add(banc);
+  // zone jaune au sol
+  const zone = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4,16),
+    new THREE.MeshBasicMaterial({color:0xffc400, transparent:true, opacity:0.4})
+  );
+  zone.rotation.x = -Math.PI/2;
+  zone.position.set(-2.6,0.03,0);
+  grp.add(zone);
+  grp.position.set(LARGEUR_ROUTE/2+1.1, 0, -z);
+  monde.add(grp);
+  return {z:z, fait:false, passagers:2+Math.floor(Math.random()*5)};
+});
+
+/* Deuxième copie du monde pour la boucle infinie sans trou */
+const monde2 = monde.clone();
+monde2.position.z = -LONGUEUR;
+scene.add(monde2);
+
+/* ---------- Trafic 3D ---------- */
+function creerVoiture(couleur){
+  const grp = new THREE.Group();
+  const carrosserie = new THREE.Mesh(
+    new THREE.BoxGeometry(1.85,0.62,4.2),
+    new THREE.MeshStandardMaterial({color:couleur, roughness:0.3, metalness:0.55})
+  );
+  carrosserie.position.y = 0.55; carrosserie.castShadow = true;
+  grp.add(carrosserie);
+  const cabine = new THREE.Mesh(
+    new THREE.BoxGeometry(1.65,0.58,2.1),
+    new THREE.MeshStandardMaterial({color:0x1a2733, roughness:0.15, metalness:0.4})
+  );
+  cabine.position.set(0,1.12,-0.15); cabine.castShadow = true;
+  grp.add(cabine);
+  const matRoue = new THREE.MeshStandardMaterial({color:0x14181d, roughness:0.9});
+  [[-0.85,1.35],[0.85,1.35],[-0.85,-1.35],[0.85,-1.35]].forEach(function(p){
+    const roue = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.26,14), matRoue);
+    roue.rotation.z = Math.PI/2;
+    roue.position.set(p[0],0.36,p[1]);
+    grp.add(roue);
+  });
+  [-0.6,0.6].forEach(function(x){
+    const phare = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34,0.16,0.06),
+      new THREE.MeshStandardMaterial({color:0xfff6c9, emissive:0xffeeb0, emissiveIntensity:1})
+    );
+    phare.position.set(x,0.62,2.12); grp.add(phare);
+    const feu = new THREE.Mesh(
+      new THREE.BoxGeometry(0.34,0.14,0.06),
+      new THREE.MeshStandardMaterial({color:0xb71c1c, emissive:0xd32f2f, emissiveIntensity:0.9})
+    );
+    feu.position.set(x,0.66,-2.12); grp.add(feu);
+  });
+  return grp;
+}
+const COULEURS_VOITURES = [0xd23b3b,0x2e6fd8,0xf2c230,0xe8e8e8,0x39434f,0x2e9e6b,0xe07b2a];
+const trafic = [];
+for(let i=0;i<22;i++){
+  const sens = i%3===0 ? 1 : -1;              // 1 = sens inverse (face à nous)
+  const voie = sens===1 ? -(2.6+Math.random()*2.6) : (2.6+Math.random()*2.6);
+  const voiture = creerVoiture(COULEURS_VOITURES[i%COULEURS_VOITURES.length]);
+  if(sens===1) voiture.rotation.y = Math.PI;
+  scene.add(voiture);
+  trafic.push({
+    objet:voiture, sens:sens, x:voie,
+    z: Math.random()*LONGUEUR,
+    vitesse: 7 + Math.random()*7
+  });
+}
+
+/* ---------- Pluie 3D + gouttes sur la lentille (phase 5) ---------- */
+let pluieActive = true;
+const NB_GOUTTES = 2600;
+const pluieGeo = new THREE.BufferGeometry();
+const pluiePos = new Float32Array(NB_GOUTTES*3);
+for(let i=0;i<NB_GOUTTES;i++){
+  pluiePos[i*3]   = (Math.random()-0.5)*70;
+  pluiePos[i*3+1] = Math.random()*34;
+  pluiePos[i*3+2] = (Math.random()-0.5)*90;
+}
+pluieGeo.setAttribute("position", new THREE.BufferAttribute(pluiePos,3));
+const pluie = new THREE.Points(pluieGeo, new THREE.PointsMaterial({
+  color:0xcfe6ff, size:0.16, transparent:true, opacity:0.75
+}));
+scene.add(pluie);
+
+const lentille = document.getElementById("pluie-lentille");
+function goutteLentille(){
+  if(!pluieActive) return;
+  const d = document.createElement("div");
+  d.className = "goutte";
+  const taille = 5 + Math.random()*15;
+  d.style.width = taille+"px"; d.style.height = taille*1.25+"px";
+  d.style.left = Math.random()*96+"%";
+  d.style.top = Math.random()*55+"%";
+  lentille.appendChild(d);
+  const glisse = d.animate([
+    {transform:"translateY(0)", opacity:0.95},
+    {transform:"translateY("+(40+Math.random()*130)+"px)", opacity:0}
+  ], {duration:1400+Math.random()*2200, easing:"ease-in"});
+  glisse.onfinish = function(){ d.remove(); };
+}
+setInterval(goutteLentille, 260);
+
+function basculerPluie(){
+  pluieActive = !pluieActive;
+  pluie.visible = pluieActive;
+  lentille.style.display = pluieActive ? "" : "none";
+  scene.background.set(pluieActive ? 0x87b5d6 : 0x6fc3f7);
+  scene.fog.color.set(pluieActive ? 0x9db8cc : 0xbfe3ff);
+  soleil.intensity = pluieActive ? 1.0 : 1.35;
+  montrerMessage(pluieActive ? "🌧️ Pluie activée" : "☀️ Soleil !", 1.6);
+}
+document.getElementById("btn-pluie").addEventListener("pointerdown", function(e){
+  e.preventDefault(); basculerPluie();
+});
+
+/* ---------- Joueur ---------- */
+let playerZ = 0;            // distance parcourue (m)
+let playerX = 2.6;          // position latérale
+let vitesse = 0;            // m/s
+let volantAngle = 0;
+let passagers = 0, points = 0;
+let porteOuverte = false;
+let messageTimer = 0;
+const VITESSE_MAX = 25;     // 90 km/h
+
+const elVitesse = document.getElementById("vitesse");
+const elPassagers = document.getElementById("passagers");
+const elPoints = document.getElementById("points");
+const elDistance = document.getElementById("distance");
+const elMessage = document.getElementById("message");
+const elVolant = document.getElementById("volant");
+
+function montrerMessage(texte, duree){
+  elMessage.textContent = texte;
+  elMessage.style.opacity = 1;
+  messageTimer = duree || 2.6;
+}
+function prochainArret(){
+  let meilleur = null, meilleureDist = Infinity;
+  arrets.forEach(function(a){
+    if(a.fait) return;
+    let d = a.z - (playerZ % LONGUEUR);
+    if(d < -14) d += LONGUEUR;
+    if(d < meilleureDist){ meilleureDist = d; meilleur = a; }
+  });
+  return {arret:meilleur, distance:meilleureDist};
+}
+function basculerPorte(){
+  if(vitesse > 0.6){
+    montrerMessage("⚠️ Arrête-toi complètement pour ouvrir la porte !");
+    return;
+  }
+  if(!porteOuverte){
+    porteOuverte = true;
+    const p = prochainArret();
+    if(p.arret && Math.abs(p.distance) < 11 && playerX > 3.4){
+      const n = p.arret.passagers;
+      p.arret.fait = true;
+      passagers += n; points += n*100;
+      montrerMessage("🚏 " + n + " passagers montent ! +" + (n*100) + " points ⭐", 3.2);
+      setTimeout(function(){
+        p.arret.fait = false;
+        p.arret.passagers = 2 + Math.floor(Math.random()*5);
+      }, 50000);
+    } else if(p.arret && Math.abs(p.distance) < 11){
+      montrerMessage("🚏 Approche-toi du trottoir à droite pour l'arrêt !");
+    } else {
+      montrerMessage("🚪 Porte ouverte (pas d'arrêt ici)");
+    }
+  } else {
+    porteOuverte = false;
+    montrerMessage("🚪 Porte fermée. En route ! 🚌", 1.6);
+  }
+  document.getElementById("btn-porte").textContent = porteOuverte ? "FERMER" : "PORTE";
+}
+
+/* ---------- Entrées ---------- */
+const touches = {};
+addEventListener("keydown", function(e){
+  touches[e.code] = true;
+  if(e.code === "Space"){ e.preventDefault(); basculerPorte(); }
+  if(e.code === "KeyR") basculerPluie();
+});
+addEventListener("keyup", function(e){ touches[e.code] = false; });
+function lierBouton(id, code){
+  const el = document.getElementById(id);
+  const on = function(e){ e.preventDefault(); touches[code]=true; el.classList.add("actif"); };
+  const off = function(e){ e.preventDefault(); touches[code]=false; el.classList.remove("actif"); };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+}
+lierBouton("btn-gauche","ArrowLeft");
+lierBouton("btn-droite","ArrowRight");
+lierBouton("btn-gaz","ArrowUp");
+lierBouton("btn-frein","ArrowDown");
+document.getElementById("btn-porte").addEventListener("pointerdown", function(e){
+  e.preventDefault(); basculerPorte();
+});
+
+/* ---------- GPS ---------- */
+const gpsCtx = document.getElementById("gps-canvas").getContext("2d");
+function dessinerGPS(){
+  const g = gpsCtx, gw = 220, gh = 165;
+  g.fillStyle = "#e8f3e2"; g.fillRect(0,0,gw,gh);
+  g.strokeStyle = "#b9d6a8"; g.lineWidth = 7;
+  for(let i=0;i<5;i++){
+    g.beginPath(); g.moveTo(0,i*42); g.lineTo(gw,i*42-18); g.stroke();
+    g.beginPath(); g.moveTo(i*55,0); g.lineTo(i*55+16,gh); g.stroke();
+  }
+  const p = prochainArret();
+  g.strokeStyle = "#1e90e8"; g.lineWidth = 6; g.lineCap = "round";
+  g.beginPath(); g.moveTo(gw/2, gh-14);
+  g.quadraticCurveTo(gw/2+26, gh*0.55, gw/2+8, 26); g.stroke();
+  g.font = "22px serif"; g.textAlign = "center";
+  g.fillText("🚏", gw/2+8, 30);
+  g.fillText("🚌", gw/2, gh-4);
+  g.fillStyle = "#14406b"; g.font = "bold 13px Arial";
+  g.fillText(p.arret ? Math.max(0,Math.round(p.distance)) + " m" : "—", gw/2+46, 34);
+}
+
+/* ---------- Boucle ---------- */
+let dernierTemps = performance.now();
+function boucle(maintenant){
+  requestAnimationFrame(boucle);
+  const dt = Math.min(0.05, (maintenant - dernierTemps)/1000);
+  dernierTemps = maintenant;
+
+  const gauche = touches.ArrowLeft || touches.KeyA || touches.KeyQ;
+  const droite = touches.ArrowRight || touches.KeyD;
+  const gaz    = touches.ArrowUp || touches.KeyW || touches.KeyZ;
+  const frein  = touches.ArrowDown || touches.KeyS;
+
+  if(!porteOuverte){
+    const braquage = 7.5 * Math.min(1, vitesse/9);
+    if(gauche) playerX -= braquage*dt;
+    if(droite) playerX += braquage*dt;
+    if(gaz) vitesse += 6.5*dt;
+    else if(frein) vitesse -= 13*dt;
+    else vitesse -= 2.2*dt;
+  } else {
+    vitesse = Math.max(0, vitesse - 13*dt);
+  }
+  playerX = Math.max(-6.4, Math.min(6.4, playerX));
+  vitesse = Math.max(0, Math.min(VITESSE_MAX, vitesse));
+  playerZ += vitesse*dt;
+
+  /* trafic + collisions */
+  trafic.forEach(function(v){
+    v.z += (v.sens===1 ? v.vitesse : v.vitesse) * dt;
+    if(v.z > LONGUEUR) v.z -= LONGUEUR;
+    let dz = v.z - (playerZ % LONGUEUR);
+    if(dz > LONGUEUR/2) dz -= LONGUEUR;
+    if(dz < -LONGUEUR/2) dz += LONGUEUR;
+    v.objet.position.set(v.x, 0, -dz);
+    v.objet.visible = dz > -25 && dz < 320;
+    if(v.sens===-1 && Math.abs(dz) < 5.2 && Math.abs(v.x-playerX) < 1.9 && vitesse > v.vitesse){
+      vitesse = v.vitesse*0.92;
+      points = Math.max(0, points-20);
+      montrerMessage("💥 Attention ! Tu as touché une voiture !", 1.8);
+    }
+  });
+
+  /* monde qui défile (boucle infinie) */
+  const decalage = playerZ % LONGUEUR;
+  monde.position.z = decalage;
+  monde2.position.z = decalage - LONGUEUR;
+
+  /* caméra cockpit */
+  const vibration = vitesse/VITESSE_MAX * 0.02;
+  camera.position.set(
+    playerX*0.92,
+    2.55 + Math.sin(maintenant*0.03)*vibration,
+    0
+  );
+  camera.lookAt(playerX*0.92 + (droite?1.4:0) - (gauche?1.4:0), 2.15, -30);
+  soleil.position.set(playerX+60, 90, -40);
+  soleil.target.position.set(playerX, 0, -40);
+  soleil.target.updateMatrixWorld();
+
+  /* pluie qui tombe autour de la caméra */
+  if(pluieActive){
+    const pos = pluieGeo.attributes.position.array;
+    for(let i=0;i<NB_GOUTTES;i++){
+      pos[i*3+1] -= 42*dt;
+      pos[i*3+2] += vitesse*dt*0.92;
+      if(pos[i*3+1] < 0) pos[i*3+1] = 34;
+      if(pos[i*3+2] > 12) pos[i*3+2] -= 90;
+    }
+    pluieGeo.attributes.position.needsUpdate = true;
+    pluie.position.x = playerX;
+  }
+
+  /* volant + HUD */
+  const cible = (gauche?-40:0) + (droite?40:0);
+  volantAngle += (cible - volantAngle) * Math.min(1, dt*9);
+  elVolant.style.transform = "translateX(-50%) rotate(" + volantAngle + "deg)";
+  elVitesse.textContent = Math.round(vitesse*3.6);
+  elPassagers.textContent = passagers;
+  elPoints.textContent = points;
+  const p = prochainArret();
+  elDistance.textContent = p.arret ? Math.max(0,Math.round(p.distance)) + " m" : "—";
+  if(messageTimer > 0){
+    messageTimer -= dt;
+    if(messageTimer <= 0) elMessage.style.opacity = 0;
+  }
+
+  dessinerGPS();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(boucle);
+setTimeout(function(){
+  montrerMessage("🚌 Bienvenue Marcelo ! Flèches pour conduire, Espace = porte, R = pluie 🌧️", 4.5);
+}, 400);
+</script>
+</body>
+</html>
