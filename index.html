@@ -19,17 +19,14 @@
   #message{position:absolute;top:16%;left:50%;transform:translateX(-50%);background:rgba(6,25,45,.85);border:2px solid #ffc400;border-radius:14px;padding:10px 18px;font-size:clamp(15px,3.5vw,20px);font-weight:bold;text-align:center;opacity:0;transition:opacity .25s;max-width:92vw}
   #cockpit{position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none}
   #tableau{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,#2b3440,#141a22 40%,#0c1016);border-top:4px solid #3d4856;border-radius:50% 50% 0 0/28px 28px 0 0;box-shadow:0 -12px 30px rgba(0,0,0,.55)}
-  #volant{position:absolute;left:50%;bottom:-16%;width:min(46vw,340px);aspect-ratio:1;transform:translateX(-50%);border-radius:50%;border:min(4.2vw,30px) solid #1c232e;box-shadow:inset 0 0 0 4px #39434f,0 10px 24px rgba(0,0,0,.6);background:radial-gradient(circle at 50% 50%,#232c38 0 26%,transparent 27%)}
-  #volant:before,#volant:after{content:"";position:absolute;left:50%;top:50%;background:#1c232e;border-radius:8px}
-  #volant:before{width:88%;height:9%;transform:translate(-50%,-50%)}
-  #volant:after{width:9%;height:46%;transform:translate(-50%,4%)}
-  #logo-volant{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:17%;aspect-ratio:1;border:3px solid #cfd8e3;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,3.4vw,24px);background:#141a22;z-index:2}
+  #volant{position:absolute;left:50%;bottom:-17%;width:min(50vw,380px);aspect-ratio:1;transform:translateX(-50%);filter:drop-shadow(0 16px 22px rgba(0,0,0,.65))}
+  #volant svg{width:100%;height:100%;display:block}
   #compteur{position:absolute;left:50%;bottom:56%;transform:translateX(-50%);background:#0a1522;border:2px solid #2e86c1;border-radius:10px;padding:2px 16px;text-align:center;box-shadow:0 0 14px rgba(46,134,193,.55)}
   #vitesse{font-size:clamp(24px,6vw,40px);font-weight:900;line-height:1}
   #compteur small{color:#7fd0ff;font-size:11px;letter-spacing:1px}
   #gps{position:absolute;right:3%;bottom:52%;width:min(30vw,190px);aspect-ratio:4/3;background:#e8f3e2;border:5px solid #141a22;border-radius:10px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.5)}
   #gps canvas{width:100%;height:100%}
-  #retro{position:absolute;left:2.5%;bottom:96%;width:min(24vw,150px);aspect-ratio:3/4.4;border:6px solid #141a22;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#5d7d99 0 45%,#454e59 46% 100%);box-shadow:0 8px 18px rgba(0,0,0,.5)}
+  #retro{position:absolute;left:2.5%;bottom:96%;width:min(24vw,150px);aspect-ratio:3/4.4;border:6px solid #141a22;border-radius:16px;overflow:hidden;background:transparent;box-shadow:0 8px 18px rgba(0,0,0,.5)}
   #retro .route{position:absolute;left:38%;bottom:0;width:24%;height:56%;background:#2e353e;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
   #retro .bus{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);font-size:clamp(20px,5vw,34px)}
   .bouton{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(10,30,55,.55);border:2px solid rgba(255,255,255,.65);color:#fff;font-size:30px;width:74px;height:74px}
@@ -40,6 +37,7 @@
   #btn-frein{right:14px;bottom:104px;background:rgba(170,30,30,.55)}
   #btn-porte{right:104px;bottom:104px;font-size:15px;font-weight:bold;border-radius:16px;width:82px}
   #btn-pluie{right:14px;top:64px;width:56px;height:56px;font-size:24px}
+  #btn-son{right:14px;width:56px;height:56px;font-size:24px}
   @media (max-width:650px){
     #infos{font-size:12px;padding:6px 9px}
     .bouton{width:66px;height:66px}
@@ -53,14 +51,44 @@
   <div id="pluie-lentille"></div>
   <div id="hud">
     <div id="titre"><span class="jaune">BUS</span>SIMULATOR 🚌</div>
-    <div id="infos">🚌 Passagers : <b id="passagers">0</b><br>⭐ Points : <b id="points">0</b><br>🚏 Prochain arrêt : <b id="distance">—</b></div>
+    <div id="infos">🚌 Passagers : <b id="passagers">0</b> · 💶 <b id="argent">0 €</b><br>⭐ Points : <b id="points">0</b> · 😊 Confort : <b id="confort">100%</b><br>🕐 <b id="heure">08:00</b> · 📍 <b id="secteur">Paris Centre</b><br>🚏 <b id="objectif">Nation</b> : <b id="distance">—</b></div>
     <div id="message"></div>
     <div id="cockpit">
-      <div id="retro"><div class="route"></div><div class="bus">🚌</div></div>
       <div id="tableau"></div>
       <div id="compteur"><div id="vitesse">0</div><small>km/h</small></div>
       <div id="gps"><canvas id="gps-canvas" width="220" height="165"></canvas></div>
-      <div id="volant"><div id="logo-volant">🚌</div></div>
+      <div id="volant"><svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="cuir" cx="38%" cy="30%" r="80%">
+<stop offset="0%" stop-color="#4a5462"/><stop offset="45%" stop-color="#232a34"/><stop offset="100%" stop-color="#0d1117"/>
+</radialGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0%" stop-color="#5b6775"/><stop offset="50%" stop-color="#2b333e"/><stop offset="100%" stop-color="#141a21"/>
+</linearGradient>
+<linearGradient id="moyeuG" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0%" stop-color="#33404e"/><stop offset="100%" stop-color="#10161e"/>
+</linearGradient>
+</defs>
+<circle cx="200" cy="200" r="178" fill="none" stroke="url(#cuir)" stroke-width="42"/>
+<circle cx="200" cy="200" r="198" fill="none" stroke="#05070a" stroke-width="3"/>
+<circle cx="200" cy="200" r="157" fill="none" stroke="#05070a" stroke-width="3"/>
+<circle cx="200" cy="200" r="178" fill="none" stroke="rgba(255,255,255,.20)" stroke-width="42" stroke-dasharray="4 10" opacity=".35"/>
+<path d="M186 8 h28 l-4 34 h-20 z" fill="#ffc400"/>
+<path d="M38 178 Q200 150 362 178 L362 224 Q200 198 38 224 Z" fill="url(#metal)"/>
+<path d="M178 214 h44 l14 150 q-36 18 -72 0 z" fill="url(#metal)"/>
+<rect x="118" y="132" width="164" height="136" rx="34" fill="url(#moyeuG)" stroke="#596675" stroke-width="3"/>
+<rect x="130" y="144" width="140" height="112" rx="26" fill="none" stroke="rgba(127,208,255,.35)" stroke-width="2"/>
+<text x="200" y="196" text-anchor="middle" font-size="44">🚌</text>
+<text x="200" y="228" text-anchor="middle" font-family="Arial" font-weight="900" font-style="italic" font-size="17" letter-spacing="1" fill="#ffc400">BUSSIMULATOR</text>
+<text x="200" y="250" text-anchor="middle" font-family="Arial" font-size="13" letter-spacing="6" fill="#7fd0ff">2026</text>
+<g font-family="Arial" font-size="17" fill="#bfe6ff" text-anchor="middle">
+<rect x="48" y="182" width="58" height="40" rx="12" fill="#0a1626" stroke="#3d8bc2" stroke-width="2"/>
+<text x="77" y="208">◀ ▶</text>
+<rect x="294" y="182" width="58" height="40" rx="12" fill="#0a1626" stroke="#3d8bc2" stroke-width="2"/>
+<text x="323" y="208">＋ －</text>
+</g>
+</svg></div></div>
+      </div>
     </div>
     <div class="bouton" id="btn-gauche">◀</div>
     <div class="bouton" id="btn-droite">▶</div>
@@ -68,11 +96,23 @@
     <div class="bouton" id="btn-frein">▼</div>
     <div class="bouton" id="btn-porte">PORTE</div>
     <div class="bouton" id="btn-pluie" title="Pluie on/off">🌧️</div>
+    <div class="bouton" id="btn-son" title="Son on/off" style="top:132px">🔊</div>
+    <div class="bouton" id="btn-klaxon" title="Klaxon" style="left:14px;bottom:212px;width:62px;height:62px;font-size:26px">📯</div>
+    <div class="bouton" id="btn-nuit" title="Jour/nuit" style="top:200px;right:14px;width:56px;height:56px;font-size:24px">🌙</div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+window.addEventListener("error", function(e){
+  var m=document.getElementById("message");
+  if(m){ m.textContent="⚠️ Erreur : "+e.message; m.style.opacity=1; }
+});
+if(typeof THREE==="undefined"){
+  document.getElementById("message").textContent="⚠️ Three.js não carregou. Abre com internet no navegador.";
+  document.getElementById("message").style.opacity=1;
+  throw new Error("Three.js não carregou");
+}
 "use strict";
 /* ============================================================
    CITY BUS SIMULATOR 3D — HTML + CSS + JavaScript + Three.js
@@ -89,7 +129,7 @@ scene.fog = new THREE.Fog(0x9db8cc, 60, 340);
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.1, 600);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById("jeu").prepend(renderer.domElement);
@@ -97,7 +137,7 @@ document.getElementById("jeu").prepend(renderer.domElement);
 const soleil = new THREE.DirectionalLight(0xfff2d8, 1.15);
 soleil.position.set(60, 90, 40);
 soleil.castShadow = true;
-soleil.shadow.mapSize.set(2048, 2048);
+soleil.shadow.mapSize.set(1024, 1024);
 soleil.shadow.camera.left = -70; soleil.shadow.camera.right = 70;
 soleil.shadow.camera.top = 70; soleil.shadow.camera.bottom = -70;
 scene.add(soleil);
@@ -251,9 +291,66 @@ for(let z=14; z<LONGUEUR; z+=26){
   lampadaire( (LARGEUR_ROUTE/2+0.7), -z-19);
 }
 
+
+/* Tour Eiffel en arrière-plan */
+(function(){
+  const tour = new THREE.Group();
+  const matTour = new THREE.MeshStandardMaterial({color:0x5a4632, roughness:0.8});
+  [[-7,-7],[7,-7],[-7,7],[7,7]].forEach(function(p){
+    const pilier = new THREE.Mesh(new THREE.CylinderGeometry(0.7,1.6,34,6), matTour);
+    pilier.position.set(p[0]*0.55,17,p[1]*0.55);
+    pilier.rotation.z = -p[0]*0.018; pilier.rotation.x = p[1]*0.018;
+    tour.add(pilier);
+  });
+  [16,30,44].forEach(function(y,i){
+    const etage = new THREE.Mesh(new THREE.BoxGeometry(17-i*4.5,1.4,17-i*4.5), matTour);
+    etage.position.y=y; tour.add(etage);
+  });
+  const fleche = new THREE.Mesh(new THREE.ConeGeometry(3.2,26,4), matTour);
+  fleche.position.y=58; fleche.rotation.y=Math.PI/4; tour.add(fleche);
+  const phareTour = new THREE.Mesh(new THREE.SphereGeometry(1.1,10,10),
+    new THREE.MeshStandardMaterial({color:0xfff2b0, emissive:0xffe27a, emissiveIntensity:1.6}));
+  phareTour.position.y=72; tour.add(phareTour);
+  tour.position.set(-42,0,-620);
+  monde.add(tour);
+})();
+
+/* Feux de circulation */
+const FEUX_Z = [90, 370, 650, 930];
+const feux = FEUX_Z.map(function(z, i){
+  const grp = new THREE.Group();
+  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,4.4,6), matPoteau);
+  poteau.position.y=2.2; grp.add(poteau);
+  const boite = new THREE.Mesh(new THREE.BoxGeometry(0.55,1.5,0.4),
+    new THREE.MeshStandardMaterial({color:0x141a21, roughness:0.6}));
+  boite.position.y=4.5; grp.add(boite);
+  const lampes = {};
+  [['rouge',0xd32f2f,5.0],['orange',0xf59e0b,4.5],['vert',0x2e9e4f,4.0]].forEach(function(l){
+    const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.17,10,10),
+      new THREE.MeshStandardMaterial({color:l[1], emissive:l[1], emissiveIntensity:0.08}));
+    lampe.position.set(0,l[2],0.24); grp.add(lampe);
+    lampes[l[0]]=lampe;
+  });
+  grp.position.set(LARGEUR_ROUTE/2+0.8, 0, -z);
+  monde.add(grp);
+  return {z:z, lampes:lampes, decalage:i*3.7, etat:'vert', franchi:false};
+});
+function etatFeu(feu, temps){
+  const cycle = (temps/1000 + feu.decalage) % 16;
+  return cycle < 7 ? 'vert' : (cycle < 8.5 ? 'orange' : 'rouge');
+}
+
+/* Zones de virage : le bus dérive, il faut contre-braquer */
+const VIRAGES = [
+  {debut:260, fin:350, sens:1, nom:'Virage à droite'},
+  {debut:560, fin:650, sens:-1, nom:'Virage à gauche'},
+  {debut:860, fin:950, sens:1, nom:'Virage à droite'}
+];
+
 /* ---------- Arrêts de bus ---------- */
 const ARRETS_Z = [180, 460, 740, 1020];
-const arrets = ARRETS_Z.map(function(z){
+const NOMS_ARRETS = ['Nation','Bastille','République','Gare de Lyon'];
+const arrets = ARRETS_Z.map(function(z, indexArret){
   const grp = new THREE.Group();
   const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,3.1,6), matPoteau);
   poteau.position.y = 1.55; grp.add(poteau);
@@ -283,13 +380,8 @@ const arrets = ARRETS_Z.map(function(z){
   grp.add(zone);
   grp.position.set(LARGEUR_ROUTE/2+1.1, 0, -z);
   monde.add(grp);
-  return {z:z, fait:false, passagers:2+Math.floor(Math.random()*5)};
+  return {z:z, nom:NOMS_ARRETS[indexArret], index:indexArret, fait:false, passagers:2+Math.floor(Math.random()*5)};
 });
-
-/* Deuxième copie du monde pour la boucle infinie sans trou */
-const monde2 = monde.clone();
-monde2.position.z = -LONGUEUR;
-scene.add(monde2);
 
 /* ---------- Trafic 3D ---------- */
 function creerVoiture(couleur){
@@ -342,6 +434,262 @@ for(let i=0;i<22;i++){
   });
 }
 
+
+/* ---------- Personnes : passagers aux arrêts + piétons ---------- */
+const COULEURS_PEAU = [0xf2c89b,0xd9a066,0xa66a3f,0x7a4a28,0xffd9b3];
+const COULEURS_VETEMENTS = [0xd23b3b,0x2e6fd8,0xf2c230,0x2e9e6b,0xe07b2a,0x8e44ad,0xe8e8e8,0x16a3a3];
+function creerPersonne(){
+  const grp = new THREE.Group();
+  const peau = new THREE.MeshStandardMaterial({color:COULEURS_PEAU[Math.floor(Math.random()*COULEURS_PEAU.length)], roughness:0.8});
+  const vetement = new THREE.MeshStandardMaterial({color:COULEURS_VETEMENTS[Math.floor(Math.random()*COULEURS_VETEMENTS.length)], roughness:0.9});
+  const pantalon = new THREE.MeshStandardMaterial({color:0x2c3541, roughness:0.95});
+  const tete = new THREE.Mesh(new THREE.SphereGeometry(0.21,12,12), peau);
+  tete.position.y = 1.62; tete.castShadow = true; grp.add(tete);
+  const cheveux = new THREE.Mesh(new THREE.SphereGeometry(0.215,12,8,0,Math.PI*2,0,Math.PI*0.55),
+    new THREE.MeshStandardMaterial({color:[0x1c1410,0x3a2618,0x6b4a2a,0x222222][Math.floor(Math.random()*4)], roughness:1}));
+  cheveux.position.y = 1.65; grp.add(cheveux);
+  const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.26,0.78,10), vetement);
+  corps.position.y = 1.08; corps.castShadow = true; grp.add(corps);
+  const bras = [];
+  [-1,1].forEach(function(cote){
+    const brasPivot = new THREE.Group();
+    brasPivot.position.set(cote*0.28, 1.38, 0);
+    const brasMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.06,0.62,8), vetement);
+    brasMesh.position.y = -0.3; brasPivot.add(brasMesh);
+    grp.add(brasPivot); bras.push(brasPivot);
+  });
+  const jambes = [];
+  [-1,1].forEach(function(cote){
+    const jambePivot = new THREE.Group();
+    jambePivot.position.set(cote*0.12, 0.72, 0);
+    const jambeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.07,0.72,8), pantalon);
+    jambeMesh.position.y = -0.36; jambePivot.add(jambeMesh);
+    grp.add(jambePivot); jambes.push(jambePivot);
+  });
+  grp.userData = {bras:bras, jambes:jambes, phase:Math.random()*Math.PI*2};
+  return grp;
+}
+function animerPersonne(personne, maintenant, marche){
+  const u = personne.userData;
+  const balancement = marche ? Math.sin(maintenant*0.011 + u.phase)*0.55 : Math.sin(maintenant*0.002 + u.phase)*0.06;
+  u.jambes[0].rotation.x = balancement;
+  u.jambes[1].rotation.x = -balancement;
+  u.bras[0].rotation.x = -balancement*0.8;
+  u.bras[1].rotation.x = balancement*0.8;
+  personne.position.y = marche ? Math.abs(Math.sin(maintenant*0.011 + u.phase))*0.05 : 0;
+}
+
+/* Passagers qui attendent à chaque arrêt */
+arrets.forEach(function(arret){
+  arret.gens = [];
+  for(let i=0;i<7;i++){
+    const personne = creerPersonne();
+    personne.rotation.y = -Math.PI/2 + (Math.random()-0.5)*0.5; // face à la route
+    scene.add(personne);
+    arret.gens.push({objet:personne, decalage:(i-3)*1.15, embarque:false, monte:false, x:9.6+Math.random()*0.7});
+  }
+});
+function majPassagersArret(arret){
+  arret.gens.forEach(function(g, i){
+    g.monte = false; g.embarque = false;
+    g.objet.visible = i < arret.passagers;
+  });
+}
+arrets.forEach(majPassagersArret);
+
+/* Piétons sur les trottoirs */
+const pietons = [];
+for(let i=0;i<26;i++){
+  const cote = i%2===0 ? 1 : -1;
+  const personne = creerPersonne();
+  scene.add(personne);
+  pietons.push({
+    objet:personne, cote:cote,
+    x: cote*(LARGEUR_ROUTE/2 + 1.6 + Math.random()*2.2),
+    z: Math.random()*LONGUEUR,
+    sens: Math.random()<0.5 ? 1 : -1,
+    vitesse: 1.1 + Math.random()*0.9
+  });
+}
+
+
+/* Passagers qui descendent et marchent vers le trottoir */
+const descentes = [];
+for(let i=0;i<10;i++){
+  const personne = creerPersonne();
+  personne.visible = false;
+  scene.add(personne);
+  descentes.push({objet:personne, actif:false, x:0, z:0});
+}
+function lancerDescente(arret){
+  const d = descentes.find(function(x){ return !x.actif; });
+  if(!d) return;
+  d.actif = true; d.x = playerX + 1.6; d.z = arret.z + (Math.random()-0.5)*4;
+  d.objet.visible = true;
+  d.objet.rotation.y = Math.PI/2;
+}
+
+
+/* ---------- Secteurs de Paris + monuments ---------- */
+const SECTEURS = [
+  {nom:"Paris Centre", arrets:["Nation","Bastille","République","Gare de Lyon"]},
+  {nom:"Montmartre", arrets:["Pigalle","Abbesses","Anvers","Barbès"]},
+  {nom:"Rive Gauche", arrets:["Saint-Germain","Odéon","Luxembourg","Panthéon"]},
+  {nom:"La Défense", arrets:["Grande Arche","Esplanade","CNIT","Puteaux"]}
+];
+let secteurIndex = 0;
+function panneauNom(texte){
+  const c=document.createElement("canvas"); c.width=512; c.height=96;
+  const g=c.getContext("2d");
+  g.fillStyle="rgba(10,30,55,.88)"; g.beginPath(); g.roundRect(6,10,500,76,22); g.fill();
+  g.strokeStyle="#ffc400"; g.lineWidth=5; g.stroke();
+  g.fillStyle="#ffffff"; g.font="bold 44px Arial"; g.textAlign="center"; g.textBaseline="middle";
+  g.fillText(texte,256,50);
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true}));
+  sprite.scale.set(17,3.2,1);
+  return sprite;
+}
+function monument(secteur, nom, x, z, construire){
+  const grp=new THREE.Group();
+  construire(grp);
+  const panneau=panneauNom(nom);
+  panneau.position.y=grp.userData.hauteurPanneau||24;
+  grp.add(panneau);
+  grp.position.set(x,0,-z);
+  grp.visible = secteur===0;
+  grp.userData.secteur=secteur;
+  monde.add(grp);
+  return grp;
+}
+const monuments=[];
+const matPierre=new THREE.MeshStandardMaterial({color:0xd8c9a8,roughness:0.9});
+const matPierreSombre=new THREE.MeshStandardMaterial({color:0xb8a888,roughness:0.95});
+const matBlanc=new THREE.MeshStandardMaterial({color:0xf2ede2,roughness:0.85});
+const matToit=new THREE.MeshStandardMaterial({color:0x3d5a73,roughness:0.8});
+
+/* Paris Centre : Arc de Triomphe, Louvre, Notre-Dame, Obélisque */
+monuments.push(monument(0,"Arc de Triomphe",-30,300,function(g){
+  g.userData.hauteurPanneau=30;
+  const corps=new THREE.Mesh(new THREE.BoxGeometry(22,24,12),matPierre); corps.position.y=12; g.add(corps);
+  const arche=new THREE.Mesh(new THREE.BoxGeometry(9,15,12.4),new THREE.MeshStandardMaterial({color:0x2a2118}));
+  arche.position.y=7.5; g.add(arche);
+  const corniche=new THREE.Mesh(new THREE.BoxGeometry(24,2,14),matPierreSombre); corniche.position.y=25; g.add(corniche);
+}));
+monuments.push(monument(0,"Pyramide du Louvre",27,560,function(g){
+  g.userData.hauteurPanneau=17;
+  const pyr=new THREE.Mesh(new THREE.ConeGeometry(13,13,4),
+    new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.15,metalness:0.35,transparent:true,opacity:0.82}));
+  pyr.position.y=6.5; pyr.rotation.y=Math.PI/4; g.add(pyr);
+  const palais=new THREE.Mesh(new THREE.BoxGeometry(30,10,9),matPierre); palais.position.set(0,5,-13); g.add(palais);
+}));
+monuments.push(monument(0,"Notre-Dame",-29,830,function(g){
+  g.userData.hauteurPanneau=33;
+  [-6,6].forEach(function(x){
+    const tour=new THREE.Mesh(new THREE.BoxGeometry(8,27,8),matPierreSombre);
+    tour.position.set(x,13.5,0); g.add(tour);
+  });
+  const nef=new THREE.Mesh(new THREE.BoxGeometry(13,14,20),matPierre); nef.position.set(0,7,-12); g.add(nef);
+  const fleche=new THREE.Mesh(new THREE.ConeGeometry(2.4,13,6),matToit); fleche.position.set(0,24,-12); g.add(fleche);
+  const rosace=new THREE.Mesh(new THREE.CylinderGeometry(3,3,0.5,20),
+    new THREE.MeshStandardMaterial({color:0x7a2e6b,emissive:0x5a1e4f,emissiveIntensity:0.7}));
+  rosace.rotation.x=Math.PI/2; rosace.position.set(0,17,4.2); g.add(rosace);
+}));
+monuments.push(monument(0,"Obélisque",24,1050,function(g){
+  g.userData.hauteurPanneau=28;
+  const ob=new THREE.Mesh(new THREE.CylinderGeometry(0.7,1.5,21,4),matPierreSombre);
+  ob.position.y=10.5; ob.rotation.y=Math.PI/4; g.add(ob);
+  const pointe=new THREE.Mesh(new THREE.ConeGeometry(1,2.4,4),
+    new THREE.MeshStandardMaterial({color:0xffc400,metalness:0.8,roughness:0.25}));
+  pointe.position.y=22.2; pointe.rotation.y=Math.PI/4; g.add(pointe);
+}));
+
+/* Montmartre : Sacré-Cœur + Moulin Rouge */
+monuments.push(monument(1,"Sacré-Cœur",-34,420,function(g){
+  g.userData.hauteurPanneau=40;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(26,13,16),matBlanc); base.position.y=6.5; g.add(base);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(8,18,14),matBlanc);
+  dome.position.y=21; dome.scale.y=1.45; g.add(dome);
+  [-11,11].forEach(function(x){
+    const petit=new THREE.Mesh(new THREE.SphereGeometry(3.6,14,10),matBlanc);
+    petit.position.set(x,15,0); petit.scale.y=1.4; g.add(petit);
+  });
+  const colline=new THREE.Mesh(new THREE.ConeGeometry(30,9,20),
+    new THREE.MeshStandardMaterial({color:0x3f8f4a,roughness:1}));
+  colline.position.y=-2; g.add(colline);
+}));
+let ailesMoulin=null;
+monuments.push(monument(1,"Moulin Rouge",25,760,function(g){
+  g.userData.hauteurPanneau=24;
+  const batiment=new THREE.Mesh(new THREE.BoxGeometry(20,9,9),
+    new THREE.MeshStandardMaterial({color:0x8e2434,roughness:0.8}));
+  batiment.position.y=4.5; g.add(batiment);
+  const tour=new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.2,15,10),
+    new THREE.MeshStandardMaterial({color:0xa52a3a,roughness:0.8}));
+  tour.position.set(-7,7.5,2); g.add(tour);
+  ailesMoulin=new THREE.Group();
+  for(let i=0;i<4;i++){
+    const aile=new THREE.Mesh(new THREE.BoxGeometry(1.7,9,0.25),
+      new THREE.MeshStandardMaterial({color:0xd23b3b,emissive:0x8e1420,emissiveIntensity:0.55}));
+    aile.position.y=4.5;
+    const pivot=new THREE.Group(); pivot.rotation.z=i*Math.PI/2; pivot.add(aile);
+    ailesMoulin.add(pivot);
+  }
+  ailesMoulin.position.set(-7,15,5.6);
+  g.add(ailesMoulin);
+}));
+
+/* Rive Gauche : Panthéon + Tour Eiffel proche */
+monuments.push(monument(2,"Panthéon",-31,500,function(g){
+  g.userData.hauteurPanneau=36;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(26,13,18),matPierre); base.position.y=6.5; g.add(base);
+  for(let i=-4;i<=4;i++){
+    const colonne=new THREE.Mesh(new THREE.CylinderGeometry(0.65,0.65,12,8),matBlanc);
+    colonne.position.set(i*2.7,6,9.4); g.add(colonne);
+  }
+  const tambour=new THREE.Mesh(new THREE.CylinderGeometry(8.5,8.5,6,18),matPierre);
+  tambour.position.y=16; g.add(tambour);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(8.2,18,12,0,Math.PI*2,0,Math.PI/2),matToit);
+  dome.position.y=19; dome.scale.y=1.25; g.add(dome);
+}));
+
+/* La Défense : Grande Arche + tours */
+monuments.push(monument(3,"Grande Arche",-36,480,function(g){
+  g.userData.hauteurPanneau=44;
+  const matArche=new THREE.MeshStandardMaterial({color:0xe8edf2,roughness:0.35,metalness:0.3});
+  [-13,13].forEach(function(x){
+    const pilier=new THREE.Mesh(new THREE.BoxGeometry(7,36,10),matArche);
+    pilier.position.set(x,18,0); g.add(pilier);
+  });
+  const haut=new THREE.Mesh(new THREE.BoxGeometry(33,7,10),matArche);
+  haut.position.y=39.5; g.add(haut);
+}));
+monuments.push(monument(3,"Tours de La Défense",30,820,function(g){
+  g.userData.hauteurPanneau=52;
+  [0,1,2].forEach(function(i){
+    const tour=new THREE.Mesh(new THREE.BoxGeometry(11,34+i*7,11),
+      new THREE.MeshStandardMaterial({color:[0x7fb2d9,0x9fc6e8,0x6b9cc4][i],roughness:0.2,metalness:0.55}));
+    tour.position.set((i-1)*14,(34+i*7)/2,-i*6); g.add(tour);
+  });
+}));
+
+function changerSecteur(direction){
+  secteurIndex = (secteurIndex + direction + SECTEURS.length) % SECTEURS.length;
+  const secteur = SECTEURS[secteurIndex];
+  arrets.forEach(function(arret,i){
+    arret.nom = secteur.arrets[i];
+    arret.fait = false;
+    arret.passagers = 2+Math.floor(Math.random()*5);
+    majPassagersArret(arret);
+  });
+  monuments.forEach(function(m){ m.visible = m.userData.secteur===secteurIndex; });
+  objectifIndex = 0;
+  echeanceMinutes = heureMinutes + 6;
+  playerZ = Math.floor(playerZ/LONGUEUR)*LONGUEUR + 40;
+  playerX = 2.6;
+  points += 100;
+  montrerMessage("🧭 Nouveau secteur : " + secteur.nom + " ! Ligne : " + secteur.arrets.join(" → ") + " · +100 ⭐", 4.5);
+}
+
 /* ---------- Pluie 3D + gouttes sur la lentille (phase 5) ---------- */
 let pluieActive = true;
 const NB_GOUTTES = 2600;
@@ -389,15 +737,38 @@ document.getElementById("btn-pluie").addEventListener("pointerdown", function(e)
   e.preventDefault(); basculerPluie();
 });
 
+
+/* Jour / nuit + phares */
+const phares = new THREE.SpotLight(0xfff3c4, 0, 90, 0.62, 0.45);
+scene.add(phares); scene.add(phares.target);
+document.getElementById("btn-nuit").addEventListener("pointerdown", function(e){
+  e.preventDefault(); e.stopPropagation();
+  nuit = !nuit;
+  this.textContent = nuit ? "☀️" : "🌙";
+  scene.background.set(nuit ? 0x0a1626 : (pluieActive?0x87b5d6:0x6fc3f7));
+  scene.fog.color.set(nuit ? 0x0d1d33 : (pluieActive?0x9db8cc:0xbfe3ff));
+  soleil.intensity = nuit ? 0.14 : (pluieActive?1.0:1.35);
+  phares.intensity = nuit ? 2.4 : 0;
+  montrerMessage(nuit ? "🌙 Nuit à Paris, phares allumés" : "☀️ Jour", 2);
+});
+
 /* ---------- Joueur ---------- */
 let playerZ = 0;            // distance parcourue (m)
 let playerX = 2.6;          // position latérale
 let vitesse = 0;            // m/s
 let volantAngle = 0;
 let passagers = 0, points = 0;
+let argent = 0, confort = 100, busNiveau = 1;
+let passagersABord = [];        // destinations (index d'arrêt)
+let objectifIndex = 0;          // prochain arrêt de la ligne
+let heureMinutes = 8*60;        // 8h00
+let echeanceMinutes = heureMinutes + 6;
+let nuit = false;
+let virageAnnonce = -1;
+let positionPrecedente = 0;
 let porteOuverte = false;
 let messageTimer = 0;
-const VITESSE_MAX = 25;     // 90 km/h
+let VITESSE_MAX = 25;       // 90 km/h, augmente avec le bus débloqué
 
 const elVitesse = document.getElementById("vitesse");
 const elPassagers = document.getElementById("passagers");
@@ -426,17 +797,50 @@ function basculerPorte(){
     montrerMessage("⚠️ Arrête-toi complètement pour ouvrir la porte !");
     return;
   }
+  bruitAir(0.55, 0.16); bipPorte();
   if(!porteOuverte){
     porteOuverte = true;
     const p = prochainArret();
     if(p.arret && Math.abs(p.distance) < 11 && playerX > 3.4){
       const n = p.arret.passagers;
       p.arret.fait = true;
-      passagers += n; points += n*100;
-      montrerMessage("🚏 " + n + " passagers montent ! +" + (n*100) + " points ⭐", 3.2);
+      p.arret.gens.forEach(function(g){ if(g.objet.visible) g.embarque = true; });
+      // descente : ceux dont c'est la destination
+      const descendent = passagersABord.filter(function(d){ return d===p.arret.index; }).length;
+      passagersABord = passagersABord.filter(function(d){ return d!==p.arret.index; });
+      for(let i=0;i<descendent;i++) lancerDescente(p.arret);
+      // montée : chacun a une destination plus loin sur la ligne
+      for(let i=0;i<n;i++){
+        let dest = (p.arret.index + 1 + Math.floor(Math.random()*3)) % arrets.length;
+        passagersABord.push(dest);
+      }
+      passagers = passagersABord.length;
+      argent += n*2; points += n*100 + descendent*50;
+      let texte = "🚏 " + p.arret.nom + " : " + n + " montent";
+      if(descendent>0) texte += ", " + descendent + " descendent";
+      texte += " · +" + (n*2) + " € 💶";
+      // horaire de la ligne
+      if(p.arret.index === objectifIndex){
+        if(heureMinutes <= echeanceMinutes){ points += 150; texte += " · ⏰ À l'heure ! +150 ⭐"; }
+        else { points = Math.max(0, points-100); texte += " · ⏰ En retard ! -100 ⭐"; }
+        objectifIndex++;
+        echeanceMinutes = heureMinutes + 6;
+        if(objectifIndex >= arrets.length){
+          objectifIndex = 0;
+          const etoiles = confort>=85 ? "⭐⭐⭐⭐⭐" : confort>=65 ? "⭐⭐⭐⭐" : confort>=45 ? "⭐⭐⭐" : "⭐⭐";
+          texte = "🏁 Ligne terminée ! Note du chauffeur : " + etoiles + " · Confort " + Math.round(confort) + "%";
+          points += 500;
+        }
+      }
+      if(argent >= 60 && busNiveau===1){
+        busNiveau = 2; VITESSE_MAX = 31;
+        texte += " · 🚌 Nouveau bus débloqué : plus rapide !";
+      }
+      montrerMessage(texte, 4);
       setTimeout(function(){
         p.arret.fait = false;
         p.arret.passagers = 2 + Math.floor(Math.random()*5);
+        majPassagersArret(p.arret);
       }, 50000);
     } else if(p.arret && Math.abs(p.distance) < 11){
       montrerMessage("🚏 Approche-toi du trottoir à droite pour l'arrêt !");
@@ -450,12 +854,90 @@ function basculerPorte(){
   document.getElementById("btn-porte").textContent = porteOuverte ? "FERMER" : "PORTE";
 }
 
+
+/* ---------- Son du bus : moteur diesel + turbo + frein à air ---------- */
+let audioCtx=null, moteurOsc=null, moteurOsc2=null, moteurGain=null, turboOsc=null, turboGain=null, sonActif=true;
+function demarrerAudio(){
+  if(audioCtx) { if(audioCtx.state==="suspended") audioCtx.resume(); return; }
+  try{
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const filtre = audioCtx.createBiquadFilter();
+    filtre.type="lowpass"; filtre.frequency.value=420;
+    moteurGain = audioCtx.createGain(); moteurGain.gain.value=0.0;
+    moteurOsc = audioCtx.createOscillator(); moteurOsc.type="sawtooth"; moteurOsc.frequency.value=46;
+    moteurOsc2 = audioCtx.createOscillator(); moteurOsc2.type="square"; moteurOsc2.frequency.value=23;
+    const g2 = audioCtx.createGain(); g2.gain.value=0.55;
+    moteurOsc.connect(filtre); moteurOsc2.connect(g2); g2.connect(filtre);
+    filtre.connect(moteurGain); moteurGain.connect(audioCtx.destination);
+    moteurOsc.start(); moteurOsc2.start();
+    // turbo : sifflement aigu qui monte à l'accélération
+    turboOsc = audioCtx.createOscillator(); turboOsc.type="sine"; turboOsc.frequency.value=900;
+    turboGain = audioCtx.createGain(); turboGain.gain.value=0;
+    const filtreTurbo = audioCtx.createBiquadFilter();
+    filtreTurbo.type="bandpass"; filtreTurbo.frequency.value=2400; filtreTurbo.Q.value=6;
+    turboOsc.connect(filtreTurbo); filtreTurbo.connect(turboGain); turboGain.connect(audioCtx.destination);
+    turboOsc.start();
+  }catch(e){ audioCtx=null; }
+}
+function bruitAir(duree, volume){
+  if(!audioCtx || !sonActif) return;
+  const taille = audioCtx.sampleRate*duree;
+  const buffer = audioCtx.createBuffer(1, taille, audioCtx.sampleRate);
+  const donnees = buffer.getChannelData(0);
+  for(let i=0;i<taille;i++) donnees[i]=(Math.random()*2-1)*(1-i/taille);
+  const source = audioCtx.createBufferSource(); source.buffer=buffer;
+  const filtre = audioCtx.createBiquadFilter(); filtre.type="highpass"; filtre.frequency.value=2600;
+  const gain = audioCtx.createGain(); gain.gain.value=volume;
+  source.connect(filtre); filtre.connect(gain); gain.connect(audioCtx.destination);
+  source.start();
+}
+function bipPorte(){
+  if(!audioCtx || !sonActif) return;
+  [0,0.22].forEach(function(delai){
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type="sine"; osc.frequency.value=880;
+    gain.gain.setValueAtTime(0.0001, audioCtx.currentTime+delai);
+    gain.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime+delai+0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+delai+0.18);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime+delai); osc.stop(audioCtx.currentTime+delai+0.2);
+  });
+}
+function klaxonner(){
+  demarrerAudio();
+  if(!audioCtx || !sonActif) return;
+  [370,466].forEach(function(freq){
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type="square"; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(0.0001,audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.09,audioCtx.currentTime+0.03);
+    gain.gain.setValueAtTime(0.09,audioCtx.currentTime+0.42);
+    gain.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.55);
+    const filtre=audioCtx.createBiquadFilter(); filtre.type="lowpass"; filtre.frequency.value=1400;
+    osc.connect(filtre); filtre.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime+0.6);
+  });
+  montrerMessage("📯 POOON !", 1.1);
+}
+document.getElementById("btn-klaxon").addEventListener("pointerdown", function(e){
+  e.preventDefault(); e.stopPropagation(); klaxonner();
+});
+addEventListener("pointerdown", demarrerAudio);
+addEventListener("keydown", demarrerAudio);
+document.getElementById("btn-son").addEventListener("pointerdown", function(e){
+  e.preventDefault(); e.stopPropagation();
+  sonActif=!sonActif;
+  this.textContent = sonActif ? "🔊" : "🔇";
+  if(!sonActif && moteurGain){ moteurGain.gain.value=0; turboGain.gain.value=0; }
+});
+
 /* ---------- Entrées ---------- */
 const touches = {};
 addEventListener("keydown", function(e){
   touches[e.code] = true;
   if(e.code === "Space"){ e.preventDefault(); basculerPorte(); }
   if(e.code === "KeyR") basculerPluie();
+  if(e.code === "KeyH") klaxonner();
 });
 addEventListener("keyup", function(e){ touches[e.code] = false; });
 function lierBouton(id, code){
@@ -509,17 +991,17 @@ function boucle(maintenant){
   const frein  = touches.ArrowDown || touches.KeyS;
 
   if(!porteOuverte){
-    const braquage = 7.5 * Math.min(1, vitesse/9);
+    const braquage = 7.5 * Math.min(1, Math.abs(vitesse)/9) * (vitesse<0?-1:1);
     if(gauche) playerX -= braquage*dt;
     if(droite) playerX += braquage*dt;
-    if(gaz) vitesse += 6.5*dt;
-    else if(frein) vitesse -= 13*dt;
-    else vitesse -= 2.2*dt;
+    if(gaz) vitesse += (vitesse<0?13:6.5)*dt;
+    else if(frein) vitesse -= (vitesse>0.4?13:4.5)*dt;   // frein maintenu à l'arrêt = marche arrière
+    else vitesse += (vitesse>0?-2.2:2.2)*dt, Math.abs(vitesse)<0.15 && (vitesse=0);
   } else {
     vitesse = Math.max(0, vitesse - 13*dt);
   }
   playerX = Math.max(-6.4, Math.min(6.4, playerX));
-  vitesse = Math.max(0, Math.min(VITESSE_MAX, vitesse));
+  vitesse = Math.max(-8, Math.min(VITESSE_MAX, vitesse));
   playerZ += vitesse*dt;
 
   /* trafic + collisions */
@@ -529,30 +1011,29 @@ function boucle(maintenant){
     let dz = v.z - (playerZ % LONGUEUR);
     if(dz > LONGUEUR/2) dz -= LONGUEUR;
     if(dz < -LONGUEUR/2) dz += LONGUEUR;
-    v.objet.position.set(v.x, 0, -dz);
+    v.objet.position.set(v.x, 0, -v.z);
     v.objet.visible = dz > -25 && dz < 320;
     if(v.sens===-1 && Math.abs(dz) < 5.2 && Math.abs(v.x-playerX) < 1.9 && vitesse > v.vitesse){
       vitesse = v.vitesse*0.92;
       points = Math.max(0, points-20);
+      confort = Math.max(0, confort-10);
       montrerMessage("💥 Attention ! Tu as touché une voiture !", 1.8);
     }
   });
 
   /* monde qui défile (boucle infinie) */
-  const decalage = playerZ % LONGUEUR;
-  monde.position.z = decalage;
-  monde2.position.z = decalage - LONGUEUR;
+  const cameraZ = -(playerZ % LONGUEUR);
 
   /* caméra cockpit */
-  const vibration = vitesse/VITESSE_MAX * 0.02;
+  const vibration = Math.abs(vitesse)/VITESSE_MAX * 0.02;
   camera.position.set(
     playerX*0.92,
     2.55 + Math.sin(maintenant*0.03)*vibration,
-    0
+    cameraZ
   );
-  camera.lookAt(playerX*0.92 + (droite?1.4:0) - (gauche?1.4:0), 2.15, -30);
-  soleil.position.set(playerX+60, 90, -40);
-  soleil.target.position.set(playerX, 0, -40);
+  camera.lookAt(playerX*0.92 + (droite?1.4:0) - (gauche?1.4:0), 2.15, cameraZ-30);
+  soleil.position.set(playerX+60, 90, cameraZ-40);
+  soleil.target.position.set(playerX, 0, cameraZ-40);
   soleil.target.updateMatrixWorld();
 
   /* pluie qui tombe autour de la caméra */
@@ -566,13 +1047,14 @@ function boucle(maintenant){
     }
     pluieGeo.attributes.position.needsUpdate = true;
     pluie.position.x = playerX;
+    pluie.position.z = cameraZ;
   }
 
   /* volant + HUD */
   const cible = (gauche?-40:0) + (droite?40:0);
   volantAngle += (cible - volantAngle) * Math.min(1, dt*9);
   elVolant.style.transform = "translateX(-50%) rotate(" + volantAngle + "deg)";
-  elVitesse.textContent = Math.round(vitesse*3.6);
+  elVitesse.textContent = (vitesse<-0.4?"R ":"") + Math.round(Math.abs(vitesse)*3.6);
   elPassagers.textContent = passagers;
   elPoints.textContent = points;
   const p = prochainArret();
@@ -582,8 +1064,149 @@ function boucle(maintenant){
     if(messageTimer <= 0) elMessage.style.opacity = 0;
   }
 
+  /* personnes : arrêts + piétons */
+  arrets.forEach(function(arret){
+    let dzArret = arret.z - (playerZ % LONGUEUR);
+    if(dzArret > LONGUEUR/2) dzArret -= LONGUEUR;
+    if(dzArret < -LONGUEUR/2) dzArret += LONGUEUR;
+    arret.gens.forEach(function(g, idx){
+      if(g.monte){ g.objet.visible = false; return; }
+      if(g.embarque){
+        g.x -= 2.6*dt;
+        g.objet.position.set(g.x, 0, -(arret.z + g.decalage*0.25));
+        g.objet.rotation.y = -Math.PI/2;
+        animerPersonne(g.objet, maintenant, true);
+        if(g.x <= playerX + 1.6){ g.monte = true; g.objet.visible = false; }
+        return;
+      }
+      g.objet.position.set(g.x, 0, -(arret.z + g.decalage));
+      g.objet.visible = idx < arret.passagers && dzArret > -30 && dzArret < 300;
+      animerPersonne(g.objet, maintenant, false);
+    });
+  });
+  pietons.forEach(function(pieton){
+    pieton.z += pieton.sens * pieton.vitesse * dt;
+    if(pieton.z > LONGUEUR) pieton.z -= LONGUEUR;
+    if(pieton.z < 0) pieton.z += LONGUEUR;
+    let dz = pieton.z - (playerZ % LONGUEUR);
+    if(dz > LONGUEUR/2) dz -= LONGUEUR;
+    if(dz < -LONGUEUR/2) dz += LONGUEUR;
+    pieton.objet.position.set(pieton.x, 0, -pieton.z);
+    pieton.objet.rotation.y = pieton.sens===1 ? Math.PI : 0;
+    pieton.objet.visible = dz > -25 && dz < 300;
+    animerPersonne(pieton.objet, maintenant, true);
+  });
+
+
+  /* horloge de la ligne */
+  heureMinutes += dt*0.25;
+  if(heureMinutes >= 24*60) heureMinutes -= 24*60;
+
+  /* confort : conduite brusque fait râler les passagers */
+  if(gaz && vitesse < 3 && Math.random()<dt*0.7 && passagersABord.length>0){
+    confort = Math.max(0, confort-1.2);
+  }
+  if(frein && vitesse > 12){
+    confort = Math.max(0, confort - dt*3.2);
+    if(Math.random()<dt*0.25) montrerMessage("😖 Les passagers râlent : freinage brusque !", 1.6);
+  }
+  confort = Math.min(100, confort + dt*0.35);
+
+  /* virages : dérive latérale, contre-braque ! */
+  const posLigne = playerZ % LONGUEUR;
+  let dansVirage = -1;
+  VIRAGES.forEach(function(v, i){
+    if(posLigne > v.debut && posLigne < v.fin){
+      dansVirage = i;
+      if(vitesse > 4) playerX += v.sens * dt * vitesse * 0.055;
+      if(virageAnnonce !== i && vitesse > 2){
+        virageAnnonce = i;
+        montrerMessage("⚠️ " + v.nom + " ! Contre-braque doucement", 2.2);
+      }
+    }
+  });
+  if(dansVirage === -1) virageAnnonce = -1;
+  playerX = Math.max(-6.4, Math.min(6.4, playerX));
+
+  /* feux : état + franchissement au rouge */
+  feux.forEach(function(feu){
+    feu.etat = etatFeu(feu, maintenant);
+    Object.keys(feu.lampes).forEach(function(cle){
+      feu.lampes[cle].material.emissiveIntensity = cle===feu.etat ? 2.2 : 0.08;
+    });
+    const avant = positionPrecedente % LONGUEUR;
+    if(avant < feu.z && posLigne >= feu.z && posLigne - avant < 30){
+      if(feu.etat === 'rouge' && vitesse > 2){
+        points = Math.max(0, points-200);
+        confort = Math.max(0, confort-6);
+        montrerMessage("🚦 Feu rouge grillé ! -200 ⭐", 2.4);
+      } else if(feu.etat === 'vert'){
+        points += 20;
+      }
+    }
+  });
+  positionPrecedente = playerZ;
+
+  /* descentes animées */
+  descentes.forEach(function(d){
+    if(!d.actif) return;
+    d.x += 2.4*dt;
+    d.objet.position.set(d.x, 0, -d.z);
+    animerPersonne(d.objet, maintenant, true);
+    if(d.x > 10.2){ d.actif=false; d.objet.visible=false; }
+  });
+
+  /* phares suivent le bus */
+  phares.position.set(playerX, 1.6, cameraZ);
+  phares.target.position.set(playerX, 0.4, cameraZ-45);
+
+
+  /* carrefour en fin de secteur : tourne à gauche ou à droite ! */
+  if(posLigne > 1060 && posLigne < 1170 && vitesse > 3){
+    if(!window._carrefourAnnonce){
+      window._carrefourAnnonce = true;
+      const gaucheNom = SECTEURS[(secteurIndex-1+SECTEURS.length)%SECTEURS.length].nom;
+      const droiteNom = SECTEURS[(secteurIndex+1)%SECTEURS.length].nom;
+      montrerMessage("🧭 Carrefour ! ◀ " + gaucheNom + "   ·   " + droiteNom + " ▶  (tourne avec ◀ ▶)", 3.6);
+    }
+    if(gauche){ window._carrefourAnnonce=false; changerSecteur(-1); }
+    else if(droite){ window._carrefourAnnonce=false; changerSecteur(1); }
+  }
+  if(posLigne < 1000) window._carrefourAnnonce = false;
+
+  /* radar : 50 km/h max dans le secteur */
+  if(posLigne > 680 && posLigne < 700 && vitesse*3.6 > 58 && !window._radarFlashe){
+    window._radarFlashe = true;
+    points = Math.max(0, points-150);
+    montrerMessage("📸 Radar ! " + Math.round(vitesse*3.6) + " km/h au lieu de 50 · -150 ⭐", 2.6);
+  }
+  if(posLigne < 600) window._radarFlashe = false;
+
+  if(ailesMoulin) ailesMoulin.rotation.z += dt*0.7;
+  document.getElementById("secteur").textContent = SECTEURS[secteurIndex].nom;
+
+  /* HUD mission */
+  document.getElementById("argent").textContent = argent + " €";
+  document.getElementById("confort").textContent = Math.round(confort) + "%";
+  const hh = Math.floor(heureMinutes/60), mm = Math.floor(heureMinutes%60);
+  document.getElementById("heure").textContent =
+    (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+  document.getElementById("objectif").textContent = arrets[objectifIndex].nom;
+
+  /* moteur + turbo selon vitesse et accélération */
+  if(audioCtx && sonActif && moteurOsc){
+    const regime = 46 + Math.abs(vitesse)*3.4 + (gaz?26:0);
+    moteurOsc.frequency.setTargetAtTime(regime, audioCtx.currentTime, 0.08);
+    moteurOsc2.frequency.setTargetAtTime(regime/2, audioCtx.currentTime, 0.08);
+    moteurGain.gain.setTargetAtTime(0.055 + Math.abs(vitesse)/VITESSE_MAX*0.05 + (gaz?0.025:0), audioCtx.currentTime, 0.1);
+    const turboForce = gaz && vitesse>0.5 && vitesse<VITESSE_MAX*0.85 ? 1 : 0;
+    turboOsc.frequency.setTargetAtTime(900 + Math.abs(vitesse)*95, audioCtx.currentTime, 0.12);
+    turboGain.gain.setTargetAtTime(turboForce*0.035, audioCtx.currentTime, 0.18);
+  }
+
   dessinerGPS();
   renderer.render(scene, camera);
+
 }
 requestAnimationFrame(boucle);
 setTimeout(function(){
