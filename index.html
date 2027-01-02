@@ -58,7 +58,7 @@
   <div id="grain"></div>
   <div id="hud">
     <div id="titre"><span class="jaune">BUS</span>SIMULATOR 🚌</div>
-    <div id="versao-pacote">cidade 3D v3</div>
+    <div id="versao-pacote">cidade 3D v4</div>
     <div id="infos">🚌 Passagers : <b id="passagers">0</b> · 💶 <b id="argent">0 €</b><br>⭐ Points : <b id="points">0</b> · 😊 Confort : <b id="confort">100%</b><br>🕐 <b id="heure">08:00</b> · 📍 <b id="secteur">Paris Centre</b><br>🚏 <b id="objectif">Nation</b> : <b id="distance">—</b></div>
     <div id="message"></div>
     <div id="cockpit">
@@ -520,11 +520,17 @@ for(let z=16; z<LONGUEUR; z+=23){
       new THREE.MeshStandardMaterial({color:0xb9b2a4, roughness:0.9}));
     bordure.position.set(cote*(LARGEUR_ROUTE/2+0.19),0.13,-LONGUEUR/2);
     monde.add(bordure);
-    const piste = new THREE.Mesh(new THREE.PlaneGeometry(1.7,LONGUEUR),
-      new THREE.MeshStandardMaterial({color:0x2e7d5b, roughness:0.6, transparent:true, opacity:0.5}));
+    // piste cyclable discrete : asphalte teinte, lignes blanches, pas de bordure verte
+    const piste = new THREE.Mesh(new THREE.PlaneGeometry(1.5,LONGUEUR),
+      new THREE.MeshStandardMaterial({color:0x3d4a44, roughness:0.75, transparent:true, opacity:0.32}));
     piste.rotation.x = -Math.PI/2;
-    piste.position.set(cote*(LARGEUR_ROUTE/2-0.95),0.012,-LONGUEUR/2);
+    piste.position.set(cote*(LARGEUR_ROUTE/2-0.85),0.012,-LONGUEUR/2);
     piste.receiveShadow = true; monde.add(piste);
+    const lignePiste = new THREE.Mesh(new THREE.PlaneGeometry(0.09,LONGUEUR),
+      new THREE.MeshStandardMaterial({color:0xe8e4d8, roughness:0.7, transparent:true, opacity:0.55}));
+    lignePiste.rotation.x = -Math.PI/2;
+    lignePiste.position.set(cote*(LARGEUR_ROUTE/2-1.62),0.014,-LONGUEUR/2);
+    monde.add(lignePiste);
   });
 })();
 
@@ -737,16 +743,33 @@ for(let i=0;i<10;i++){
 }
 
 /* --- Dynamic light do onibus: luz pontual + cones volumetricos + flare --- */
-const luzOnibus=new THREE.PointLight(0xfff0bd, 0, 34, 1.6);
+const luzOnibus=new THREE.PointLight(0xffe9b8, 0, 20, 1.8);
 scene.add(luzOnibus);
+const texFaisceau=(function(){ // degrade alpha : fort pres du phare, fondu au loin
+  const c=document.createElement("canvas"); c.width=4; c.height=128;
+  const g=c.getContext("2d");
+  const grad=g.createLinearGradient(0,0,0,128);
+  grad.addColorStop(0,"#000000");
+  grad.addColorStop(0.55,"#4d4d4d");
+  grad.addColorStop(1,"#e6e6e6");
+  g.fillStyle=grad; g.fillRect(0,0,4,128);
+  return new THREE.CanvasTexture(c);
+})();
 const conesOnibus=[];
 [-0.85,0.85].forEach(function(dx){
-  const cone=new THREE.Mesh(new THREE.ConeGeometry(2.5,17,16,1,true), conePhareMat.clone());
-  cone.material.opacity=0;
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(2.1,16,18,1,true),
+    new THREE.MeshBasicMaterial({color:0xffe9b8, alphaMap:texFaisceau, transparent:true, opacity:0,
+      depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false}));
   scene.add(cone); conesOnibus.push({cone:cone, dx:dx});
 });
+// tache de lumiere au sol devant le bus (ellipse douce, pas de blanc crame)
+const tachePhares=new THREE.Mesh(new THREE.PlaneGeometry(7.5,19),
+  new THREE.MeshBasicMaterial({map:texGlowPacote, color:0xffdf9e, transparent:true, opacity:0,
+    depthWrite:false, blending:THREE.AdditiveBlending, fog:false}));
+tachePhares.rotation.x=-Math.PI/2; tachePhares.position.y=0.03;
+scene.add(tachePhares);
 const flareOnibus=new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xbfdcff, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending}));
-flareOnibus.scale.set(9,0.4,1);
+flareOnibus.scale.set(5,0.25,1);
 scene.add(flareOnibus);
 
 /* --- Atualizacao visual por frame (chamada da boucle, sem tocar na jogabilidade) --- */
@@ -758,15 +781,17 @@ function majPacoteVisual(dt, maintenant, cameraZ, px, vit, estNuit, estPluie){
   renderer.toneMappingExposure = exposicaoAtual;
   // bloom dos postes e cones: fortes a noite, discretos de dia
   glowPostesMat.opacity = estNuit ? 0.95 : 0.3;
-  conePhareMat.opacity = estNuit ? 0.15 : 0.025;
-  luzOnibus.intensity = estNuit ? 1.5 : 0.25;
+  conePhareMat.opacity = estNuit ? 0.05 : 0.012;
+  luzOnibus.intensity = estNuit ? 0.5 : 0.12;
   luzOnibus.position.set(px, 1.7, cameraZ-4);
   conesOnibus.forEach(function(o){
-    o.cone.material.opacity = estNuit ? 0.11 : 0;
-    o.cone.position.set(px+o.dx, 1.15, cameraZ-9.5);
-    o.cone.rotation.x = Math.PI/2 + 0.055; // ponta no farol, boca pra frente e pra baixo
+    o.cone.material.opacity = estNuit ? 0.16 : 0;
+    o.cone.position.set(px+o.dx, 1.05, cameraZ-9.2);
+    o.cone.rotation.x = Math.PI/2 + 0.07; // ponta no farol, boca pra frente e pra baixo
   });
-  flareOnibus.material.opacity = estNuit ? 0.5 : 0.14;
+  tachePhares.material.opacity = estNuit ? 0.16 : 0;
+  tachePhares.position.set(px, 0.03, cameraZ-12.5);
+  flareOnibus.material.opacity = estNuit ? 0.10 : 0.05;
   flareOnibus.position.set(px, 1.5, cameraZ-7);
   // airborne dust acompanha a camera e deriva
   poeira.position.set(px, 0, cameraZ-18);
@@ -882,47 +907,110 @@ const arrets = ARRETS_Z.map(function(z, indexArret){
 });
 
 /* ---------- Trafic 3D ---------- */
+/* Voiture realiste : profil extrude avec bevel (capot, pare-brise incline,
+   toit, coffre), vitres teintees, roues rondes avec enjoliveurs.
+   Geometries et materiaux partages entre toutes les voitures. */
+const GEO_VOITURE = (function(){
+  function profil(points, largeur){
+    const forme = new THREE.Shape();
+    forme.moveTo(points[0][0], points[0][1]);
+    for(let i=1;i<points.length;i++){
+      const p = points[i];
+      if(p.length===2) forme.lineTo(p[0],p[1]);
+      else forme.quadraticCurveTo(p[0],p[1],p[2],p[3]);
+    }
+    const geo = new THREE.ExtrudeGeometry(forme, {depth:largeur, bevelEnabled:true,
+      bevelThickness:0.09, bevelSize:0.09, bevelSegments:2, steps:1});
+    geo.translate(0,0,-largeur/2);
+    geo.rotateY(Math.PI/2); // profil (longueur x hauteur) -> axe z, avant -z
+    return geo;
+  }
+  // carrosserie basse : nez arrondi, capot, ligne de caisse, coffre
+  const corps = profil([
+    [-2.12,0.30],[-2.16,0.52,-2.08,0.72],[-1.95,0.86,-1.55,0.90],
+    [0.55,0.92],[1.45,0.88,1.92,0.74],[2.14,0.62,2.16,0.42],[2.12,0.28],[1.9,0.20],[-1.9,0.20]
+  ], 1.58);
+  // habitacle vitre : pare-brise et lunette inclines, toit plat
+  const cabine = profil([
+    [-1.28,0.88],[-0.95,1.30,-0.55,1.38],[0.42,1.38],[0.95,1.30,1.32,0.90],[0.9,0.86],[-0.9,0.86]
+  ], 1.30);
+  const toit = profil([[-0.68,1.33],[0.52,1.33],[0.60,1.45],[-0.60,1.45]], 1.38);
+  return {
+    corps:corps, cabine:cabine, toit:toit,
+    roue:new THREE.CylinderGeometry(0.34,0.34,0.24,20),
+    enjoliveur:new THREE.CylinderGeometry(0.19,0.19,0.26,14),
+    passageRoue:new THREE.CircleGeometry(0.42,18),
+    phare:new THREE.SphereGeometry(0.13,12,10),
+    feu:new THREE.BoxGeometry(0.42,0.13,0.05),
+    retro:new THREE.BoxGeometry(0.07,0.13,0.2),
+    poignee:new THREE.BoxGeometry(0.03,0.035,0.22)
+  };
+})();
+const MAT_VOITURE = {
+  vitre:new THREE.MeshStandardMaterial({color:0x16222e, roughness:0.12, metalness:0.65}),
+  pneu:new THREE.MeshStandardMaterial({color:0x14181d, roughness:0.92}),
+  enjoliveur:new THREE.MeshStandardMaterial({color:0xc9ced4, roughness:0.35, metalness:0.8}),
+  noir:new THREE.MeshStandardMaterial({color:0x1c2126, roughness:0.7}),
+  phare:new THREE.MeshStandardMaterial({color:0xfff3cf, emissive:0xffe9a8, emissiveIntensity:0.85, roughness:0.25}),
+  feu:new THREE.MeshStandardMaterial({color:0x8f1414, emissive:0xc81e1e, emissiveIntensity:0.8, roughness:0.3}),
+  peintures:{}
+};
+function peintureVoiture(couleur){
+  if(!MAT_VOITURE.peintures[couleur])
+    MAT_VOITURE.peintures[couleur] = new THREE.MeshPhysicalMaterial({color:couleur,
+      roughness:0.32, metalness:0.15, clearcoat:0.7, clearcoatRoughness:0.25});
+  return MAT_VOITURE.peintures[couleur];
+}
 function creerVoiture(couleur){
   const grp = new THREE.Group();
-  const carrosserie = new THREE.Mesh(
-    new THREE.BoxGeometry(1.85,0.62,4.2),
-    new THREE.MeshStandardMaterial({color:couleur, roughness:0.3, metalness:0.55})
-  );
-  carrosserie.position.y = 0.55; carrosserie.castShadow = true;
-  grp.add(carrosserie);
-  const cabine = new THREE.Mesh(
-    new THREE.BoxGeometry(1.65,0.58,2.1),
-    new THREE.MeshStandardMaterial({color:0x1a2733, roughness:0.15, metalness:0.4})
-  );
-  cabine.position.set(0,1.12,-0.15); cabine.castShadow = true;
-  grp.add(cabine);
-  const matRoue = new THREE.MeshStandardMaterial({color:0x14181d, roughness:0.9});
-  [[-0.85,1.35],[0.85,1.35],[-0.85,-1.35],[0.85,-1.35]].forEach(function(p){
-    const roue = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.26,14), matRoue);
-    roue.rotation.z = Math.PI/2;
-    roue.position.set(p[0],0.36,p[1]);
+  const peinture = peintureVoiture(couleur);
+  const corps = new THREE.Mesh(GEO_VOITURE.corps, peinture);
+  corps.castShadow = true; grp.add(corps);
+  const cabine = new THREE.Mesh(GEO_VOITURE.cabine, MAT_VOITURE.vitre);
+  cabine.castShadow = true; grp.add(cabine);
+  grp.add(new THREE.Mesh(GEO_VOITURE.toit, peinture));
+  [-0.72,0.72].forEach(function(x){ // montants peints entre les vitres
+    [-0.62,0.55].forEach(function(z){
+      const montant = new THREE.Mesh(new THREE.BoxGeometry(0.05,0.5,0.09), peinture);
+      montant.position.set(x,1.13,-z); montant.rotation.x = z>0 ? 0.5 : -0.55;
+      grp.add(montant);
+    });
+  });
+  // roues rondes + enjoliveurs + passages de roue sombres
+  [[-0.82,1.38],[0.82,1.38],[-0.82,-1.38],[0.82,-1.38]].forEach(function(p){
+    const passage = new THREE.Mesh(GEO_VOITURE.passageRoue, MAT_VOITURE.noir);
+    passage.position.set(p[0]>0?0.885:-0.885, 0.36, p[1]);
+    passage.rotation.y = p[0]>0 ? Math.PI/2 : -Math.PI/2;
+    grp.add(passage);
+    const roue = new THREE.Mesh(GEO_VOITURE.roue, MAT_VOITURE.pneu);
+    roue.rotation.z = Math.PI/2; roue.position.set(p[0],0.34,p[1]);
     grp.add(roue);
+    const enj = new THREE.Mesh(GEO_VOITURE.enjoliveur, MAT_VOITURE.enjoliveur);
+    enj.rotation.z = Math.PI/2; enj.position.set(p[0],0.34,p[1]);
+    grp.add(enj);
   });
-  [-0.6,0.6].forEach(function(x){
-    const phare = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34,0.16,0.06),
-      new THREE.MeshStandardMaterial({color:0xfff6c9, emissive:0xffeeb0, emissiveIntensity:1})
-    );
-    phare.position.set(x,0.62,2.12); grp.add(phare);
-    const feu = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34,0.14,0.06),
-      new THREE.MeshStandardMaterial({color:0xb71c1c, emissive:0xd32f2f, emissiveIntensity:0.9})
-    );
-    feu.position.set(x,0.66,-2.12); grp.add(feu);
+  [-0.58,0.58].forEach(function(x){
+    const phare = new THREE.Mesh(GEO_VOITURE.phare, MAT_VOITURE.phare);
+    phare.scale.set(1.5,0.72,0.55); phare.position.set(x,0.66,-2.10); grp.add(phare);
+    const feu = new THREE.Mesh(GEO_VOITURE.feu, MAT_VOITURE.feu);
+    feu.position.set(x,0.74,2.13); grp.add(feu);
+    const retro = new THREE.Mesh(GEO_VOITURE.retro, peinture);
+    retro.position.set(x>0?0.93:-0.93, 1.02, -0.78); grp.add(retro);
   });
-  // pacote visual: bloom leve + cone volumetrico + flare anamorfico nos farois
-  [-0.6,0.6].forEach(function(x){
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xffe9a8, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending}));
-    glow.scale.set(1.5,1.5,1); glow.position.set(x,0.62,2.2); grp.add(glow);
-    const flare = new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xbfdcff, transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending}));
-    flare.scale.set(3.4,0.16,1); flare.position.set(x,0.62,2.22); grp.add(flare); // anamorphic flare: risco horizontal
-    const cone = new THREE.Mesh(conePhareGeo, conePhareMat);
-    cone.position.set(x,0.55,2.1+3.4); cone.rotation.x = -Math.PI/2 - 0.06; grp.add(cone); // lumiere volumetrique
+  // calandre + plaque + poignees de porte
+  const calandre = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.16,0.05), MAT_VOITURE.noir);
+  calandre.position.set(0,0.52,-2.14); grp.add(calandre);
+  [-0.89,0.89].forEach(function(x){
+    [-0.55,0.35].forEach(function(z){
+      const poignee = new THREE.Mesh(GEO_VOITURE.poignee, MAT_VOITURE.noir);
+      poignee.position.set(x,0.82,z); grp.add(poignee);
+    });
+  });
+  // halo discret des phares (petit, sans flare ni cone qui crame l'image)
+  [-0.58,0.58].forEach(function(x){
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xffe9a8,
+      transparent:true, opacity:0.32, depthWrite:false, blending:THREE.AdditiveBlending}));
+    glow.scale.set(0.85,0.85,1); glow.position.set(x,0.66,-2.22); grp.add(glow);
   });
   return grp;
 }
@@ -1247,7 +1335,7 @@ document.getElementById("btn-pluie").addEventListener("pointerdown", function(e)
 
 
 /* Jour / nuit + phares */
-const phares = new THREE.SpotLight(0xfff3c4, 0, 90, 0.62, 0.45);
+const phares = new THREE.SpotLight(0xffe6b0, 0, 58, 0.5, 0.95, 1.4);
 scene.add(phares); scene.add(phares.target);
 document.getElementById("btn-nuit").addEventListener("pointerdown", function(e){
   e.preventDefault(); e.stopPropagation();
@@ -1256,7 +1344,7 @@ document.getElementById("btn-nuit").addEventListener("pointerdown", function(e){
   majCiel(nuit ? "nuit" : (pluieActive ? "pluie" : "jour"));
   scene.fog.color.set(nuit ? 0x0d1d33 : (pluieActive?0x9db4c0:0xe9c79c));
   soleil.intensity = nuit ? 0.14 : (pluieActive?0.85:1.5);
-  phares.intensity = nuit ? 2.4 : 0;
+  phares.intensity = nuit ? 0.8 : 0;
   montrerMessage(nuit ? "🌙 Nuit à Paris, phares allumés" : "☀️ Jour", 2);
 });
 
