@@ -12,6 +12,11 @@
   #pluie-lentille{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   .goutte{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(180,220,255,.35) 55%,rgba(120,180,230,.12));box-shadow:inset 0 0 3px rgba(255,255,255,.8)}
   #hud{position:absolute;inset:0;pointer-events:none;color:#fff}
+  /* pacote visual: film grain + vinheta (etalonnage) */
+  #grain{position:absolute;inset:-40px;pointer-events:none;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");animation:grainMove .45s steps(3) infinite}
+  @keyframes grainMove{0%{transform:translate(0,0)}33%{transform:translate(-14px,9px)}66%{transform:translate(11px,-13px)}100%{transform:translate(0,0)}}
+  #vinheta{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(4,12,24,.38) 100%)}
+  #versao-pacote{position:absolute;top:54px;right:12px;background:rgba(6,25,45,.65);border:1px solid rgba(255,196,0,.55);color:#ffc400;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:bold;letter-spacing:.4px}
   #titre{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-weight:900;font-style:italic;font-size:clamp(18px,4.5vw,34px);text-shadow:0 2px 0 #b35400,0 4px 10px rgba(0,0,0,.6);white-space:nowrap}
   #titre .jaune{color:#ffc400}
   #infos{position:absolute;top:12px;left:12px;background:rgba(6,25,45,.65);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.5}
@@ -49,8 +54,11 @@
 <body>
 <div id="jeu">
   <div id="pluie-lentille"></div>
+  <div id="vinheta"></div>
+  <div id="grain"></div>
   <div id="hud">
     <div id="titre"><span class="jaune">BUS</span>SIMULATOR 🚌</div>
+    <div id="versao-pacote">pacote visual v2</div>
     <div id="infos">🚌 Passagers : <b id="passagers">0</b> · 💶 <b id="argent">0 €</b><br>⭐ Points : <b id="points">0</b> · 😊 Confort : <b id="confort">100%</b><br>🕐 <b id="heure">08:00</b> · 📍 <b id="secteur">Paris Centre</b><br>🚏 <b id="objectif">Nation</b> : <b id="distance">—</b></div>
     <div id="message"></div>
     <div id="cockpit">
@@ -132,6 +140,9 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;   // etalonnage cinematografico
+renderer.toneMappingExposure = 1.32;
 document.getElementById("jeu").prepend(renderer.domElement);
 
 const soleil = new THREE.DirectionalLight(0xfff2d8, 1.15);
@@ -158,9 +169,14 @@ function textureImmeuble(couleurBase, fenetres){
     for(let x=10;x<115;x+=22){
       g.fillStyle = Math.random()<0.35 ? "#ffe9a3" : fenetres;
       g.fillRect(x,y,14,15);
+      g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x,y,14,2); g.fillRect(x,y,2,15);   // bevel: luz na borda
+      g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x,y+13,14,2); g.fillRect(x+12,y,2,15);  // bevel: sombra
+      g.fillStyle = "rgba(60,50,40,.18)"; g.fillRect(x+3,y+15,3,7);                        // edge wear: sujeira sob a janela
     }
   }
+  for(let i=0;i<500;i++){ g.fillStyle=Math.random()<0.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.07)"; g.fillRect(Math.random()*128,Math.random()*256,2,2); } // grao da fachada (PBR)
   const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
   return t;
 }
 function textureRoute(){
@@ -172,12 +188,34 @@ function textureRoute(){
     g.fillStyle = Math.random()<0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.16)";
     g.fillRect(Math.random()*256, Math.random()*256, 2, 2);
   }
+  // flaques (reflets / fluid simulation 2D): manchas claras que refletem o ceu
+  for(let i=0;i<7;i++){
+    const px=20+Math.random()*216, py=Math.random()*256, pr=14+Math.random()*30;
+    const grad=g.createRadialGradient(px,py,2,px,py,pr);
+    grad.addColorStop(0,"rgba(170,205,235,.34)"); grad.addColorStop(1,"rgba(170,205,235,0)");
+    g.fillStyle=grad; g.beginPath(); g.ellipse(px,py,pr,pr*0.45,0,0,Math.PI*2); g.fill();
+  }
+  // Voronoi fracture + procedural destruction: rachaduras poligonais no asfalto
+  g.strokeStyle="rgba(10,10,12,.55)"; g.lineWidth=1.4;
+  for(let i=0;i<9;i++){
+    let cx=Math.random()*256, cy=Math.random()*256;
+    g.beginPath(); g.moveTo(cx,cy);
+    for(let j=0;j<6;j++){ cx+=(Math.random()-0.5)*56; cy+=(Math.random()-0.5)*56; g.lineTo(cx,cy); }
+    g.stroke();
+  }
   g.fillStyle = "#f2f2f2";
   g.fillRect(6,0,5,256); g.fillRect(245,0,5,256);          // bords
   g.fillRect(84,10,5,90); g.fillRect(167,10,5,90);          // voies (pointillés)
   g.fillRect(125,0,6,256);                                   // centre
+  // edge wear: tinta da faixa comida
+  for(let i=0;i<240;i++){
+    g.fillStyle="rgba(51,55,61,.85)";
+    const faixas=[8,86,127,169,247];
+    g.fillRect(faixas[Math.floor(Math.random()*faixas.length)]+(Math.random()-0.5)*4, Math.random()*256, 2.5, 2.5);
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.encoding = THREE.sRGBEncoding;
   return t;
 }
 function textureTrottoir(){
@@ -186,8 +224,13 @@ function textureTrottoir(){
   g.fillStyle = "#9aa3ab"; g.fillRect(0,0,128,128);
   g.strokeStyle = "#7c858e"; g.lineWidth = 3;
   g.strokeRect(0,0,128,64); g.strokeRect(0,64,128,64);
+  g.fillStyle="rgba(255,255,255,.28)"; g.fillRect(0,0,128,3); g.fillRect(0,64,128,3); // bevel da lajota
+  for(let i=0;i<420;i++){ g.fillStyle=Math.random()<0.5?"rgba(255,255,255,.06)":"rgba(0,0,0,.09)"; g.fillRect(Math.random()*128,Math.random()*128,2,2); }
+  g.strokeStyle="rgba(40,44,50,.4)"; g.lineWidth=1;                                  // rachadura fina
+  g.beginPath(); g.moveTo(Math.random()*128,0); g.lineTo(Math.random()*128,64); g.lineTo(Math.random()*128,128); g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.encoding = THREE.sRGBEncoding;
   return t;
 }
 
@@ -198,10 +241,11 @@ const monde = new THREE.Group();
 scene.add(monde);
 
 const texRoute = textureRoute();
+texRoute.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // anisotropy: chao nitido ao longe
 texRoute.repeat.set(1, LONGUEUR/14);
 const route = new THREE.Mesh(
   new THREE.PlaneGeometry(LARGEUR_ROUTE, LONGUEUR),
-  new THREE.MeshStandardMaterial({map:texRoute, roughness:0.35, metalness:0.25})
+  new THREE.MeshStandardMaterial({map:texRoute, roughness:0.22, metalness:0.38}) // reflets: asfalto molhado
 );
 route.rotation.x = -Math.PI/2;
 route.position.z = -LONGUEUR/2;
@@ -209,6 +253,7 @@ route.receiveShadow = true;
 monde.add(route);
 
 const texTrot = textureTrottoir();
+texTrot.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 texTrot.repeat.set(1, LONGUEUR/6);
 [-1,1].forEach(function(cote){
   const trottoir = new THREE.Mesh(
@@ -289,6 +334,210 @@ for(let z=14; z<LONGUEUR; z+=26){
   palmier( (LARGEUR_ROUTE/2+3.4), -z-13);
   lampadaire(-(LARGEUR_ROUTE/2+0.7), -z-6);
   lampadaire( (LARGEUR_ROUTE/2+0.7), -z-19);
+}
+
+
+/* ============================================================
+   PACOTE VISUAL v2 (2027-01-02) — camada só de desenho.
+   Instancing, PBR procedural, reflets, bloom leve (sprites),
+   lumiere volumetrique (cones), etalonnage, bevel, set dressing,
+   airborne dust, edge wear, dynamic light, heat haze, parallax,
+   spring recoil, anamorphic flare, film grain (CSS), auto
+   exposure, Voronoi fracture (textura), modular kit, anisotropy.
+   Nenhuma função de jogo é alterada aqui.
+   ============================================================ */
+function textureGlowPacote(){
+  const c=document.createElement("canvas"); c.width=c.height=128;
+  const g=c.getContext("2d");
+  const grad=g.createRadialGradient(64,64,2,64,64,64);
+  grad.addColorStop(0,"rgba(255,255,255,1)");
+  grad.addColorStop(0.25,"rgba(255,240,200,.55)");
+  grad.addColorStop(1,"rgba(255,240,200,0)");
+  g.fillStyle=grad; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+const texGlowPacote = textureGlowPacote();
+const conePhareGeo = new THREE.ConeGeometry(1.15, 7, 14, 1, true);
+const conePhareMat = new THREE.MeshBasicMaterial({color:0xfff0bd, transparent:true, opacity:0.10, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+
+/* --- Instancing + modular kit + set dressing: bolardos, floreiras, guarda-sois de cafe --- */
+(function(){
+  const dummy = new THREE.Object3D();
+  // bolardos chanfrados (bevel) dos dois lados da avenida
+  const bolardoGeo = new THREE.CylinderGeometry(0.09,0.13,0.75,8);
+  const bolardoMat = new THREE.MeshStandardMaterial({color:0x2f3a46, roughness:0.45, metalness:0.6});
+  const posBolardos=[];
+  for(let z=8; z<LONGUEUR; z+=13){ posBolardos.push([-(LARGEUR_ROUTE/2+0.45),-z]); posBolardos.push([(LARGEUR_ROUTE/2+0.45),-z-6]); }
+  const bolardos = new THREE.InstancedMesh(bolardoGeo, bolardoMat, posBolardos.length);
+  posBolardos.forEach(function(p,i){ dummy.position.set(p[0],0.38,p[1]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); bolardos.setMatrixAt(i,dummy.matrix); });
+  monde.add(bolardos);
+  // floreiras (modular kit): caixa chanfrada + arbusto
+  const caixaGeo = new THREE.CylinderGeometry(0.62,0.48,0.55,4);
+  const caixaMat = new THREE.MeshStandardMaterial({color:0x6b4a2f, roughness:0.9});
+  const arbustoGeo = new THREE.SphereGeometry(0.55,9,7);
+  const arbustoMat = new THREE.MeshStandardMaterial({color:0x2e7d3a, roughness:0.95});
+  const posFloreiras=[];
+  for(let z=20; z<LONGUEUR; z+=39){ posFloreiras.push([-(LARGEUR_ROUTE/2+4.3),-z]); posFloreiras.push([(LARGEUR_ROUTE/2+4.3),-z-19]); }
+  const caixas = new THREE.InstancedMesh(caixaGeo, caixaMat, posFloreiras.length);
+  const arbustos = new THREE.InstancedMesh(arbustoGeo, arbustoMat, posFloreiras.length);
+  posFloreiras.forEach(function(p,i){
+    dummy.rotation.set(0,Math.PI/4,0); dummy.scale.set(1,1,1);
+    dummy.position.set(p[0],0.28,p[1]); dummy.updateMatrix(); caixas.setMatrixAt(i,dummy.matrix);
+    dummy.rotation.set(0,0,0); dummy.position.set(p[0],0.85,p[1]); dummy.scale.set(1,0.8,1); dummy.updateMatrix(); arbustos.setMatrixAt(i,dummy.matrix);
+  });
+  caixas.castShadow = true;
+  monde.add(caixas); monde.add(arbustos);
+  // guarda-sois de cafe (set dressing parisiense)
+  const guardaGeo = new THREE.ConeGeometry(1.5,0.55,9);
+  const guardaMat = new THREE.MeshStandardMaterial({color:0xb03a48, roughness:0.8});
+  const posGuarda=[];
+  for(let z=55; z<LONGUEUR; z+=104){ posGuarda.push([-(LARGEUR_ROUTE/2+4.6),-z]); posGuarda.push([(LARGEUR_ROUTE/2+4.6),-z-52]); }
+  const guardas = new THREE.InstancedMesh(guardaGeo, guardaMat, posGuarda.length);
+  posGuarda.forEach(function(p,i){ dummy.position.set(p[0],2.45,p[1]); dummy.rotation.set(0,i,0); dummy.scale.set(1,1,1); dummy.updateMatrix(); guardas.setMatrixAt(i,dummy.matrix); });
+  guardas.castShadow = true;
+  monde.add(guardas);
+  // poças espelhadas (reflets): discos metalizados que devolvem o ceu
+  const pocaGeo = new THREE.CircleGeometry(1,18);
+  const pocaMat = new THREE.MeshStandardMaterial({color:0x9fc6e8, roughness:0.05, metalness:0.9, transparent:true, opacity:0.34});
+  const posPocas=[];
+  for(let z=16; z<LONGUEUR; z+=47){ posPocas.push([(Math.random()-0.5)*9,-z,0.8+Math.random()*1.1]); }
+  const pocas = new THREE.InstancedMesh(pocaGeo, pocaMat, posPocas.length);
+  posPocas.forEach(function(p,i){ dummy.position.set(p[0],0.015,p[1]); dummy.rotation.set(-Math.PI/2,0,0); dummy.scale.set(p[2],p[2]*0.55,1); dummy.updateMatrix(); pocas.setMatrixAt(i,dummy.matrix); });
+  monde.add(pocas);
+})();
+
+/* --- Bloom leve dos postes: um Points aditivo em vez de pos-processamento --- */
+const glowPostesMat = new THREE.PointsMaterial({map:texGlowPacote, color:0xffedb0, size:3.4, transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true});
+(function(){
+  const pos=[];
+  for(let z=14; z<LONGUEUR; z+=26){
+    pos.push(-(LARGEUR_ROUTE/2+0.7)+1.55, 5.9, -z-6);
+    pos.push( (LARGEUR_ROUTE/2+0.7)-1.55, 5.9, -z-19);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos),3));
+  monde.add(new THREE.Points(geo, glowPostesMat));
+})();
+
+/* --- Parallax: silhueta de telhados de Paris ao fundo + nuvens --- */
+const texSilhueta = (function(){
+  const c=document.createElement("canvas"); c.width=1024; c.height=128;
+  const g=c.getContext("2d"); g.clearRect(0,0,1024,128);
+  let x=0;
+  while(x<1024){
+    const w=40+Math.random()*70, h=45+Math.random()*65;
+    g.fillStyle="rgba(52,74,99,.85)"; g.fillRect(x,128-h,w,h);
+    g.fillStyle="rgba(38,56,78,.9)";                       // telhado inclinado
+    g.beginPath(); g.moveTo(x-3,128-h); g.lineTo(x+w/2,128-h-16); g.lineTo(x+w+3,128-h); g.fill();
+    g.fillStyle="rgba(255,233,163,.8)";                    // janelinhas
+    for(let i=0;i<7;i++) g.fillRect(x+5+Math.random()*(w-12), 128-h+8+Math.random()*(h-18), 3, 4);
+    x+=w+4;
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=THREE.RepeatWrapping; t.repeat.set(10,1);
+  return t;
+})();
+[-1,1].forEach(function(cote){
+  const faixa=new THREE.Mesh(
+    new THREE.PlaneGeometry(LONGUEUR,26),
+    new THREE.MeshBasicMaterial({map:texSilhueta, transparent:true, depthWrite:false, fog:true})
+  );
+  faixa.rotation.y = cote>0 ? -Math.PI/2 : Math.PI/2;
+  faixa.position.set(cote*86, 11, -LONGUEUR/2);
+  monde.add(faixa);
+});
+const nuvens=[];
+for(let i=0;i<16;i++){
+  const nuvem=new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xffffff, transparent:true, opacity:0.5, depthWrite:false}));
+  nuvem.scale.set(46+Math.random()*40, 11+Math.random()*7, 1);
+  nuvem.position.set((Math.random()-0.5)*190, 52+Math.random()*26, -Math.random()*LONGUEUR);
+  monde.add(nuvem); nuvens.push(nuvem);
+}
+
+/* --- Airborne dust: polen/poeira flutuando ao redor do onibus --- */
+const NB_POEIRA=380;
+const poeiraGeo=new THREE.BufferGeometry();
+const poeiraPos=new Float32Array(NB_POEIRA*3);
+for(let i=0;i<NB_POEIRA;i++){
+  poeiraPos[i*3]=(Math.random()-0.5)*46;
+  poeiraPos[i*3+1]=Math.random()*13;
+  poeiraPos[i*3+2]=(Math.random()-0.5)*80;
+}
+poeiraGeo.setAttribute("position", new THREE.BufferAttribute(poeiraPos,3));
+const poeira=new THREE.Points(poeiraGeo, new THREE.PointsMaterial({map:texGlowPacote, color:0xfff3cf, size:0.15, transparent:true, opacity:0.4, depthWrite:false, blending:THREE.AdditiveBlending}));
+scene.add(poeira);
+
+/* --- Heat haze: faixas translucidas tremulando sobre o asfalto quente --- */
+const texCalor=(function(){
+  const c=document.createElement("canvas"); c.width=64; c.height=128;
+  const g=c.getContext("2d");
+  for(let y=0;y<128;y+=7){
+    g.fillStyle="rgba(255,255,255,"+(0.05+0.05*Math.sin(y*0.6))+")";
+    g.fillRect(0,y,64,3);
+  }
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  return t;
+})();
+const calorMat=new THREE.MeshBasicMaterial({map:texCalor, transparent:true, opacity:0.35, depthWrite:false, side:THREE.DoubleSide});
+const faixasCalor=[];
+for(let i=0;i<10;i++){
+  const faixa=new THREE.Mesh(new THREE.PlaneGeometry(LARGEUR_ROUTE*0.92,2.6), calorMat);
+  faixa.rotation.x=-0.5;
+  faixa.position.set(0,0.85,-(i*47+30));
+  monde.add(faixa); faixasCalor.push(faixa);
+}
+
+/* --- Dynamic light do onibus: luz pontual + cones volumetricos + flare --- */
+const luzOnibus=new THREE.PointLight(0xfff0bd, 0, 34, 1.6);
+scene.add(luzOnibus);
+const conesOnibus=[];
+[-0.85,0.85].forEach(function(dx){
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(2.5,17,16,1,true), conePhareMat.clone());
+  cone.material.opacity=0;
+  scene.add(cone); conesOnibus.push({cone:cone, dx:dx});
+});
+const flareOnibus=new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xbfdcff, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending}));
+flareOnibus.scale.set(9,0.4,1);
+scene.add(flareOnibus);
+
+/* --- Atualizacao visual por frame (chamada da boucle, sem tocar na jogabilidade) --- */
+let suspensaoY=0, suspensaoVel=0, exposicaoAtual=1.32;
+function majPacoteVisual(dt, maintenant, cameraZ, px, vit, estNuit, estPluie){
+  // auto exposure: brilho respira entre dia, chuva e noite
+  const alvo = estNuit ? 1.05 : (estPluie ? 1.32 : 1.48);
+  exposicaoAtual += (alvo-exposicaoAtual)*Math.min(1,dt*1.6);
+  renderer.toneMappingExposure = exposicaoAtual;
+  // bloom dos postes e cones: fortes a noite, discretos de dia
+  glowPostesMat.opacity = estNuit ? 0.95 : 0.3;
+  conePhareMat.opacity = estNuit ? 0.15 : 0.025;
+  luzOnibus.intensity = estNuit ? 1.5 : 0.25;
+  luzOnibus.position.set(px, 1.7, cameraZ-4);
+  conesOnibus.forEach(function(o){
+    o.cone.material.opacity = estNuit ? 0.11 : 0;
+    o.cone.position.set(px+o.dx, 1.15, cameraZ-9.5);
+    o.cone.rotation.x = Math.PI/2 + 0.055; // ponta no farol, boca pra frente e pra baixo
+  });
+  flareOnibus.material.opacity = estNuit ? 0.5 : 0.14;
+  flareOnibus.position.set(px, 1.5, cameraZ-7);
+  // airborne dust acompanha a camera e deriva
+  poeira.position.set(px, 0, cameraZ-18);
+  poeira.rotation.y = maintenant*0.000012;
+  poeira.material.opacity = estPluie ? 0.12 : 0.4;
+  // heat haze: so sem chuva e de dia, tremulando
+  calorMat.opacity = (!estPluie && !estNuit) ? 0.32 : 0;
+  texCalor.offset.y = (maintenant*0.00022) % 1;
+  texCalor.offset.x = Math.sin(maintenant*0.0011)*0.05;
+  // parallax: silhueta desliza devagar, nuvens derivam
+  texSilhueta.offset.x = (px*0.0015 + maintenant*0.0000022) % 1;
+  nuvens.forEach(function(n,i){ n.position.x += Math.sin(maintenant*0.00005+i)*dt*0.7; });
+  // spring recoil: suspensao elastica do onibus (camera) conforme a velocidade
+  const solavanco = Math.sin(maintenant*0.017)*0.011*Math.min(1,Math.abs(vit)/11)
+                  + Math.sin(maintenant*0.043)*0.005*Math.min(1,Math.abs(vit)/6);
+  suspensaoVel += ((solavanco - suspensaoY)*90 - suspensaoVel*11)*dt;
+  suspensaoY += suspensaoVel*dt;
+  camera.position.y += suspensaoY;
+  camera.rotation.z += suspensaoY*0.35;
 }
 
 
@@ -416,6 +665,15 @@ function creerVoiture(couleur){
       new THREE.MeshStandardMaterial({color:0xb71c1c, emissive:0xd32f2f, emissiveIntensity:0.9})
     );
     feu.position.set(x,0.66,-2.12); grp.add(feu);
+  });
+  // pacote visual: bloom leve + cone volumetrico + flare anamorfico nos farois
+  [-0.6,0.6].forEach(function(x){
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xffe9a8, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending}));
+    glow.scale.set(1.5,1.5,1); glow.position.set(x,0.62,2.2); grp.add(glow);
+    const flare = new THREE.Sprite(new THREE.SpriteMaterial({map:texGlowPacote, color:0xbfdcff, transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending}));
+    flare.scale.set(3.4,0.16,1); flare.position.set(x,0.62,2.22); grp.add(flare); // anamorphic flare: risco horizontal
+    const cone = new THREE.Mesh(conePhareGeo, conePhareMat);
+    cone.position.set(x,0.55,2.1+3.4); cone.rotation.x = -Math.PI/2 - 0.06; grp.add(cone); // lumiere volumetrique
   });
   return grp;
 }
@@ -1205,6 +1463,7 @@ function boucle(maintenant){
   }
 
   dessinerGPS();
+  majPacoteVisual(dt, maintenant, cameraZ, playerX, vitesse, nuit, pluieActive);
   renderer.render(scene, camera);
 
 }
