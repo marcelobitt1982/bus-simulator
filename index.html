@@ -58,7 +58,7 @@
   <div id="grain"></div>
   <div id="hud">
     <div id="titre"><span class="jaune">BUS</span>SIMULATOR 🚌</div>
-    <div id="versao-pacote">pacote visual v2</div>
+    <div id="versao-pacote">cidade 3D v3</div>
     <div id="infos">🚌 Passagers : <b id="passagers">0</b> · 💶 <b id="argent">0 €</b><br>⭐ Points : <b id="points">0</b> · 😊 Confort : <b id="confort">100%</b><br>🕐 <b id="heure">08:00</b> · 📍 <b id="secteur">Paris Centre</b><br>🚏 <b id="objectif">Nation</b> : <b id="distance">—</b></div>
     <div id="message"></div>
     <div id="cockpit">
@@ -131,13 +131,29 @@ if(typeof THREE==="undefined"){
 
 /* ---------- Scène, caméra, lumière (phase 5 dès le départ) ---------- */
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b5d6);
-scene.fog = new THREE.Fog(0x9db8cc, 60, 340);
+scene.background = new THREE.Color(0xf6c98f);
+scene.fog = new THREE.Fog(0xe9c79c, 80, 400);
+/* Céu em gradiente (fim de tarde dourado) numa esfera que acompanha o ônibus */
+const cielMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite:false, fog:false,
+  uniforms:{ haut:{value:new THREE.Color(0x4f83b8)}, bas:{value:new THREE.Color(0xf3cf9f)} },
+  vertexShader:"varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+  fragmentShader:"varying vec3 vP; uniform vec3 haut; uniform vec3 bas;"+
+    "void main(){ float h=clamp(normalize(vP).y*2.3+0.05,0.0,1.0);"+
+    " vec3 c=mix(bas,haut,pow(h,0.75)); gl_FragColor=vec4(c,1.0); }"
+});
+const ciel = new THREE.Mesh(new THREE.SphereGeometry(400,24,14), cielMat);
+scene.add(ciel);
+function majCiel(mode){
+  if(mode==="nuit"){ cielMat.uniforms.haut.value.set(0x060f22); cielMat.uniforms.bas.value.set(0x1c2c47); }
+  else if(mode==="pluie"){ cielMat.uniforms.haut.value.set(0x5f7688); cielMat.uniforms.bas.value.set(0xaebfc6); }
+  else { cielMat.uniforms.haut.value.set(0x4f83b8); cielMat.uniforms.bas.value.set(0xf3cf9f); }
+}
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.1, 600);
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -145,14 +161,15 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;   // etalonnage cinematograf
 renderer.toneMappingExposure = 1.32;
 document.getElementById("jeu").prepend(renderer.domElement);
 
-const soleil = new THREE.DirectionalLight(0xfff2d8, 1.15);
+const soleil = new THREE.DirectionalLight(0xffbe78, 1.5);
 soleil.position.set(60, 90, 40);
 soleil.castShadow = true;
 soleil.shadow.mapSize.set(1024, 1024);
-soleil.shadow.camera.left = -70; soleil.shadow.camera.right = 70;
-soleil.shadow.camera.top = 70; soleil.shadow.camera.bottom = -70;
+soleil.shadow.camera.left = -85; soleil.shadow.camera.right = 85;
+soleil.shadow.camera.top = 85; soleil.shadow.camera.bottom = -85;
+soleil.shadow.bias = -0.0006;
 scene.add(soleil);
-scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x3d5a3a, 0.75));
+scene.add(new THREE.HemisphereLight(0xbfd9f2, 0x8a6a4a, 0.62));
 
 addEventListener("resize", function(){
   camera.aspect = innerWidth/innerHeight;
@@ -161,28 +178,107 @@ addEventListener("resize", function(){
 });
 
 /* ---------- Textures dessinées en code (phase 3 : matériaux) ---------- */
-function textureImmeuble(couleurBase, fenetres){
-  const c = document.createElement("canvas"); c.width = 128; c.height = 256;
+function textureImmeuble(couleurBase, fenetres, etages){
+  /* Fachada haussmanniana procedural: pedra, cornijas, janelas altas com
+     moldura e persianas, sacadas de ferro, lojas no térreo com letreiro. */
+  etages = etages || 6;
+  const c = document.createElement("canvas"); c.width = 256; c.height = 512;
   const g = c.getContext("2d");
-  g.fillStyle = couleurBase; g.fillRect(0,0,128,256);
-  for(let y=10;y<240;y+=22){
-    for(let x=10;x<115;x+=22){
-      g.fillStyle = Math.random()<0.35 ? "#ffe9a3" : fenetres;
-      g.fillRect(x,y,14,15);
-      g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x,y,14,2); g.fillRect(x,y,2,15);   // bevel: luz na borda
-      g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x,y+13,14,2); g.fillRect(x+12,y,2,15);  // bevel: sombra
-      g.fillStyle = "rgba(60,50,40,.18)"; g.fillRect(x+3,y+15,3,7);                        // edge wear: sujeira sob a janela
+  g.fillStyle = couleurBase; g.fillRect(0,0,256,512);
+  // juntas da pedra + grão
+  g.strokeStyle = "rgba(90,70,50,.16)"; g.lineWidth = 1;
+  for(let y=0;y<512;y+=16){ g.beginPath(); g.moveTo(0,y); g.lineTo(256,y); g.stroke(); }
+  for(let i=0;i<1600;i++){ g.fillStyle=Math.random()<0.5?"rgba(255,255,255,.05)":"rgba(60,40,20,.06)"; g.fillRect(Math.random()*256,Math.random()*512,2,2); }
+  const rez = 78;                                   // altura do térreo (lojas)
+  const hEtage = (512-rez)/etages;
+  const cols = 4, largCol = 256/cols;
+  for(let e=0;e<etages;e++){
+    const yBas = 512-rez-(e+1)*hEtage;              // topo do andar
+    // cornija entre andares
+    g.fillStyle = "rgba(255,250,238,.55)"; g.fillRect(0,yBas+hEtage-4,256,3);
+    g.fillStyle = "rgba(70,50,30,.35)";    g.fillRect(0,yBas+hEtage-1,256,2);
+    for(let col=0;col<cols;col++){
+      const cx = col*largCol + largCol/2;
+      const lw = 26, lh = hEtage*0.62, ly = yBas + hEtage*0.16;
+      // moldura clara
+      g.fillStyle = "rgba(255,252,242,.8)"; g.fillRect(cx-lw/2-3,ly-4,lw+6,lh+7);
+      // vidro: aceso quente ou reflexo do céu do entardecer
+      const allumee = Math.random()<0.30;
+      const grad = g.createLinearGradient(0,ly,0,ly+lh);
+      if(allumee){ grad.addColorStop(0,"#ffe6a8"); grad.addColorStop(1,"#f7b95e"); }
+      else { grad.addColorStop(0,"#a8c6de"); grad.addColorStop(0.55,fenetres); grad.addColorStop(1,"#22364c"); }
+      g.fillStyle = grad; g.fillRect(cx-lw/2,ly,lw,lh);
+      // caixilho + persianas abertas
+      g.fillStyle = "rgba(40,34,28,.9)";
+      g.fillRect(cx-1,ly,2,lh); g.fillRect(cx-lw/2,ly+lh*0.42,lw,2);
+      g.fillStyle = "rgba(84,102,96,.85)";
+      g.fillRect(cx-lw/2-9,ly,7,lh); g.fillRect(cx+lw/2+2,ly,7,lh);
+      g.fillStyle = "rgba(0,0,0,.25)";
+      for(let p=4;p<lh;p+=5){ g.fillRect(cx-lw/2-9,ly+p,7,1.4); g.fillRect(cx+lw/2+2,ly+p,7,1.4); }
+      // gradezinha da sacada individual
+      g.strokeStyle = "rgba(35,38,44,.9)"; g.lineWidth = 1.6;
+      g.strokeRect(cx-lw/2-4, ly+lh-13, lw+8, 13);
+      g.lineWidth = 1;
+      for(let b=-lw/2;b<=lw/2;b+=5){ g.beginPath(); g.moveTo(cx+b,ly+lh-13); g.lineTo(cx+b,ly+lh); g.stroke(); }
+      // sujeira sob a janela (edge wear)
+      g.fillStyle = "rgba(70,55,40,.16)"; g.fillRect(cx-lw/2+3,ly+lh+3,4,9);
     }
   }
-  for(let i=0;i<500;i++){ g.fillStyle=Math.random()<0.5?"rgba(255,255,255,.05)":"rgba(0,0,0,.07)"; g.fillRect(Math.random()*128,Math.random()*256,2,2); } // grao da fachada (PBR)
+  // cornija principal no topo
+  g.fillStyle = "rgba(255,250,238,.9)"; g.fillRect(0,0,256,7);
+  g.fillStyle = "rgba(70,50,30,.45)";   g.fillRect(0,7,256,4);
+  // térreo: lojas com vitrine, letreiro e porta
+  const enseignes = ["#7a2e35","#274b5c","#3f5a3a","#6b4a7a","#8a5a24","#2e4a6b"];
+  const ens = enseignes[Math.floor(Math.random()*enseignes.length)];
+  g.fillStyle = "rgba(60,45,32,.9)"; g.fillRect(0,512-rez,256,rez);
+  g.fillStyle = ens; g.fillRect(0,512-rez,256,20);
+  g.fillStyle = "rgba(255,240,205,.95)";
+  g.font = "bold 13px Georgia, serif"; g.textAlign = "center";
+  g.fillText(["CAFÉ","BOULANGERIE","LIBRAIRIE","FLEURS","TABAC","PÂTISSERIE"][Math.floor(Math.random()*6)],128,512-rez+15);
+  for(let col=0;col<3;col++){
+    const vx = 18+col*82;
+    const grad = g.createLinearGradient(0,512-rez+26,0,512-6);
+    grad.addColorStop(0,"#ffe9b8"); grad.addColorStop(1,"#c98d4e");
+    g.fillStyle = grad; g.fillRect(vx,512-rez+26,62,rez-32);
+    g.fillStyle = "rgba(50,38,26,.9)"; g.fillRect(vx+29,512-rez+26,3,rez-32);
+    g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(vx+4,512-rez+30,10,rez-40);
+  }
   const t = new THREE.CanvasTexture(c);
   t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = 4;
+  return t;
+}
+function textureToit(){
+  /* Telhado de zinco parisiense com juntas e janelinhas de mansarda */
+  const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#5d6d7e"; g.fillRect(0,0,256,128);
+  for(let i=0;i<900;i++){ g.fillStyle=Math.random()<0.5?"rgba(255,255,255,.06)":"rgba(10,20,30,.12)"; g.fillRect(Math.random()*256,Math.random()*128,2,2); }
+  g.strokeStyle = "rgba(30,42,55,.7)"; g.lineWidth = 2;
+  for(let x=0;x<=256;x+=32){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,128); g.stroke(); }
+  for(let x=16;x<256;x+=64){                       // lucarnes (dormers)
+    g.fillStyle = "#46566a"; g.fillRect(x-9,74,18,30);
+    g.fillStyle = Math.random()<0.4 ? "#ffd98c" : "#2c3e52"; g.fillRect(x-6,79,12,20);
+    g.fillStyle = "#39485c"; g.beginPath(); g.moveTo(x-12,74); g.lineTo(x,62); g.lineTo(x+12,74); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+function textureGardeCorps(){
+  const c = document.createElement("canvas"); c.width = 128; c.height = 32;
+  const g = c.getContext("2d"); g.clearRect(0,0,128,32);
+  g.fillStyle = "rgba(30,33,40,.95)";
+  g.fillRect(0,0,128,4); g.fillRect(0,28,128,4);
+  for(let x=2;x<128;x+=8) g.fillRect(x,0,2.4,32);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.repeat.set(6,1);
   return t;
 }
 function textureRoute(){
   const c = document.createElement("canvas"); c.width = 256; c.height = 256;
   const g = c.getContext("2d");
-  g.fillStyle = "#33373d"; g.fillRect(0,0,256,256);
+  g.fillStyle = "#565c63"; g.fillRect(0,0,256,256);
   // grain d'asphalte mouillé
   for(let i=0;i<2600;i++){
     g.fillStyle = Math.random()<0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.16)";
@@ -206,7 +302,7 @@ function textureRoute(){
   g.fillStyle = "#f2f2f2";
   g.fillRect(6,0,5,256); g.fillRect(245,0,5,256);          // bords
   g.fillRect(84,10,5,90); g.fillRect(167,10,5,90);          // voies (pointillés)
-  g.fillRect(125,0,6,256);                                   // centre
+  g.fillRect(125,6,6,104);                                   // centre (pointillé)
   // edge wear: tinta da faixa comida
   for(let i=0;i<240;i++){
     g.fillStyle="rgba(51,55,61,.85)";
@@ -245,7 +341,7 @@ texRoute.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); // 
 texRoute.repeat.set(1, LONGUEUR/14);
 const route = new THREE.Mesh(
   new THREE.PlaneGeometry(LARGEUR_ROUTE, LONGUEUR),
-  new THREE.MeshStandardMaterial({map:texRoute, roughness:0.22, metalness:0.38}) // reflets: asfalto molhado
+  new THREE.MeshStandardMaterial({map:texRoute, roughness:0.42, metalness:0.18}) // reflets: asfalto molhado
 );
 route.rotation.x = -Math.PI/2;
 route.position.z = -LONGUEUR/2;
@@ -272,69 +368,221 @@ texTrot.repeat.set(1, LONGUEUR/6);
   monde.add(herbe);
 });
 
-/* Immeubles des deux côtés (phases 1+2+3) */
+/* Immeubles haussmanniens des deux côtés + deuxième rangée (profondeur).
+   Tout en InstancedMesh : bâtiments, toits de zinc, corniches, balcons,
+   auvents de café et cheminées — quelques draw calls pour toute la ville. */
 const PALETTES = [
-  ["#8fa8bf","#33506e"],["#c9b8a3","#5a4a38"],["#7d94ad","#2c4258"],
-  ["#b5c4cf","#48657e"],["#a89a8c","#54463a"],["#93a7ba","#31495e"]
+  ["#d9c4a3","#3a5268"],["#cdb294","#46586a"],["#e2d2b6","#3d5568"],
+  ["#c4a184","#4a4a58"],["#d3bfa8","#37506a"],["#bfae97","#42566b"]
 ];
-const materiauxImmeubles = PALETTES.map(function(p){
-  return new THREE.MeshStandardMaterial({map:textureImmeuble(p[0],p[1]), roughness:0.85});
+const HAUTEURS = [17.5, 21, 24.5];                  // 5, 6, 7 étages
+const matToitZinc = new THREE.MeshStandardMaterial({map:textureToit(), roughness:0.55, metalness:0.35});
+const materiauxImmeubles = {};
+PALETTES.forEach(function(p,pi){
+  HAUTEURS.forEach(function(h,hi){
+    const facade = new THREE.MeshStandardMaterial({map:textureImmeuble(p[0],p[1],5+hi), roughness:0.88});
+    materiauxImmeubles[pi+"-"+hi] = [facade,facade,matToitZinc,facade,facade,facade];
+  });
 });
-for(let z=10; z<LONGUEUR; z+=16){
+const batiments = {};        // clé palette-hauteur -> liste de placements
+const toits = [], corniches = [], balcons = [], gardeCorps = [], auvents = [], cheminees = [];
+const COULEURS_AUVENT = [0x8e2f38,0x2e5a4c,0x2e4a6b,0xb06a28,0x5a3a6b];
+function ajouterBatiment(cote, z, rang){
+  const hi = Math.floor(Math.random()*3);
+  const pi = Math.floor(Math.random()*PALETTES.length);
+  const h = HAUTEURS[hi] * (rang===2 ? 1.25+Math.random()*0.35 : 1);
+  const profondeur = 10 + Math.random()*4;
+  const facadeL = rang===2 ? 18+Math.random()*8 : 13.4+Math.random()*1.4;
+  const x = cote*(LARGEUR_ROUTE/2 + 5 + profondeur/2 + (rang===2 ? 17+Math.random()*7 : 0));
+  const cle = pi+"-"+hi;
+  (batiments[cle] = batiments[cle] || []).push([x,h/2,-z,profondeur,h,facadeL]);
+  toits.push([x,h+1.55,-z,profondeur,facadeL]);
+  if(rang===1){
+    const xFace = x - cote*(profondeur/2);
+    corniches.push([xFace-cote*0.22, h-0.25, -z, facadeL]);
+    const hEtage = h/(5+hi);
+    [2,4].forEach(function(e){
+      if(e > 4+hi) return;
+      const y = 3.4 + e*hEtage*0.86;
+      balcons.push([xFace-cote*0.42, y, -z, facadeL*0.94]);
+      gardeCorps.push([xFace-cote*0.78, y+0.34, -z, facadeL*0.94]);
+    });
+    if(Math.random()<0.55)
+      auvents.push([xFace-cote*0.85, 3.55, -z, facadeL*0.8, cote,
+                    COULEURS_AUVENT[Math.floor(Math.random()*COULEURS_AUVENT.length)]]);
+  }
+  if(Math.random()<0.8)
+    cheminees.push([x+(Math.random()-0.5)*profondeur*0.3, h+2.6, -z+(Math.random()-0.5)*facadeL*0.5]);
+}
+const Z_MONUMENTS = [300,420,480,500,560,620,760,820,830,1050];
+for(let z=8; z<LONGUEUR; z+=15){
   [-1,1].forEach(function(cote){
-    if(Math.random()<0.12) return;
-    const h = 16 + Math.random()*38;
-    const l = 10 + Math.random()*7;
-    const immeuble = new THREE.Mesh(
-      new THREE.BoxGeometry(l, h, 12),
-      materiauxImmeubles[Math.floor(Math.random()*materiauxImmeubles.length)]
-    );
-    immeuble.position.set(cote*(LARGEUR_ROUTE/2+7.5+l/2), h/2, -z);
-    immeuble.castShadow = true;
-    monde.add(immeuble);
+    if(Math.random()<0.07) return;                  // petite ruelle / square
+    ajouterBatiment(cote, z+Math.random()*1.2, 1);
   });
 }
-
-/* Palmiers + lampadaires (phase 4 : détails) */
-const matTronc = new THREE.MeshStandardMaterial({color:0x7a5a3a, roughness:1});
-const matFeuilles = new THREE.MeshStandardMaterial({color:0x2e8b3a, roughness:0.9});
-function palmier(x,z){
-  const grp = new THREE.Group();
-  const tronc = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.24,5.4,7), matTronc);
-  tronc.position.y = 2.7; tronc.rotation.z = 0.06; tronc.castShadow = true;
-  grp.add(tronc);
-  for(let i=0;i<7;i++){
-    const feuille = new THREE.Mesh(new THREE.ConeGeometry(0.32,3.4,5), matFeuilles);
-    const a = i/7*Math.PI*2;
-    feuille.position.set(Math.cos(a)*1.25, 5.7, Math.sin(a)*1.25);
-    feuille.rotation.z = Math.cos(a)*1.15;
-    feuille.rotation.x = -Math.sin(a)*1.15;
-    grp.add(feuille);
+for(let z=16; z<LONGUEUR; z+=23){
+  [-1,1].forEach(function(cote){
+    if(Z_MONUMENTS.some(function(mz){ return Math.abs(mz-z)<30; })) return;
+    ajouterBatiment(cote, z, 2);
+  });
+}
+(function construireVille(){
+  const dummy = new THREE.Object3D();
+  const geoBatiment = new THREE.BoxGeometry(1,1,1);
+  Object.keys(batiments).forEach(function(cle){
+    const parTroncon = {};
+    batiments[cle].forEach(function(p){
+      const t = Math.floor(-p[2]/120);
+      (parTroncon[t] = parTroncon[t] || []).push(p);
+    });
+    Object.keys(parTroncon).forEach(function(t){
+      const liste = parTroncon[t];
+      const inst = new THREE.InstancedMesh(geoBatiment, materiauxImmeubles[cle], liste.length);
+      liste.forEach(function(p,i){
+        dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,0,0);
+        dummy.scale.set(p[3],p[4],p[5]); dummy.updateMatrix();
+        inst.setMatrixAt(i,dummy.matrix);
+      });
+      inst.castShadow = true; inst.receiveShadow = true;
+      monde.add(inst);
+    });
+  });
+  function instancier(geo, mat, liste, placer, ombre){
+    const parTroncon = {};
+    liste.forEach(function(p){
+      const t = Math.floor(-p[2]/120);
+      (parTroncon[t] = parTroncon[t] || []).push(p);
+    });
+    const insts = [];
+    Object.keys(parTroncon).forEach(function(t){
+      const sous = parTroncon[t];
+      const inst = new THREE.InstancedMesh(geo, mat, sous.length);
+      sous.forEach(function(p,i){ placer(p); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix); });
+      if(ombre){ inst.castShadow = true; }
+      inst.userData.liste = sous;
+      monde.add(inst); insts.push(inst);
+    });
+    return insts;
   }
-  grp.position.set(x,0,z);
-  monde.add(grp);
-}
-const matPoteau = new THREE.MeshStandardMaterial({color:0x39434f, roughness:0.6, metalness:0.5});
-function lampadaire(x,z){
-  const grp = new THREE.Group();
-  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,6,6), matPoteau);
-  poteau.position.y = 3; grp.add(poteau);
-  const bras = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.1,0.1), matPoteau);
-  bras.position.set(x>0?-0.8:0.8, 6, 0); grp.add(bras);
-  const lampe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22,10,10),
-    new THREE.MeshStandardMaterial({color:0xfff6c9, emissive:0xffedb0, emissiveIntensity:0.9})
-  );
-  lampe.position.set(x>0?-1.55:1.55, 5.9, 0); grp.add(lampe);
-  grp.position.set(x,0,z);
-  monde.add(grp);
-}
-for(let z=14; z<LONGUEUR; z+=26){
-  palmier(-(LARGEUR_ROUTE/2+3.4), -z);
-  palmier( (LARGEUR_ROUTE/2+3.4), -z-13);
-  lampadaire(-(LARGEUR_ROUTE/2+0.7), -z-6);
-  lampadaire( (LARGEUR_ROUTE/2+0.7), -z-19);
-}
+  // toits de zinc en pyramide aplatie (mansarde)
+  instancier(new THREE.ConeGeometry(1,3.4,4), matToitZinc, toits, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,Math.PI/4,0);
+    dummy.scale.set(p[3]*0.74,1,p[4]*0.74);
+  }, true);
+  // corniches claires
+  instancier(new THREE.BoxGeometry(0.5,0.42,1),
+    new THREE.MeshStandardMaterial({color:0xf2e8d5, roughness:0.8}), corniches, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,p[3]);
+  });
+  // dalles de balcon + garde-corps en fer forgé
+  instancier(new THREE.BoxGeometry(0.85,0.1,1),
+    new THREE.MeshStandardMaterial({color:0xcfc2ab, roughness:0.85}), balcons, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,p[3]);
+  });
+  instancier(new THREE.BoxGeometry(0.05,0.68,1),
+    new THREE.MeshStandardMaterial({map:textureGardeCorps(), transparent:true, alphaTest:0.35,
+      side:THREE.DoubleSide, roughness:0.6, metalness:0.5}), gardeCorps, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,p[3]);
+  });
+  // auvents de café colorés
+  const instAuv = instancier(new THREE.BoxGeometry(1.7,0.07,1),
+    new THREE.MeshStandardMaterial({roughness:0.85}), auvents, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,0,p[4]*0.42); dummy.scale.set(1,1,p[3]);
+  }, true);
+  instAuv.forEach(function(inst){
+    inst.userData.liste.forEach(function(p,i){ inst.setColorAt(i, new THREE.Color(p[5])); });
+    if(inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  });
+  // cheminées en brique
+  instancier(new THREE.BoxGeometry(0.8,1.7,0.8),
+    new THREE.MeshStandardMaterial({color:0xa0684e, roughness:0.95}), cheminees, function(p){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(0,Math.random(),0); dummy.scale.set(1,1,1);
+  }, true);
+})();
+
+/* Passages piétons, bordures et piste cyclable */
+(function rueDetails(){
+  const dummy = new THREE.Object3D();
+  const bandes = [];
+  [90,240,370,520,650,800,930,1080].forEach(function(z){
+    for(let x=-6.2;x<=6.2;x+=1.75) bandes.push([x,-z]);
+  });
+  const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95,3.4),
+    new THREE.MeshStandardMaterial({color:0xf4f1e6, roughness:0.7}), bandes.length);
+  bandes.forEach(function(p,i){
+    dummy.position.set(p[0],0.02,p[1]); dummy.rotation.set(-Math.PI/2,0,0);
+    dummy.scale.set(1,1,1); dummy.updateMatrix(); inst.setMatrixAt(i,dummy.matrix);
+  });
+  inst.receiveShadow = true; monde.add(inst);
+  [-1,1].forEach(function(cote){
+    const bordure = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.26,LONGUEUR),
+      new THREE.MeshStandardMaterial({color:0xb9b2a4, roughness:0.9}));
+    bordure.position.set(cote*(LARGEUR_ROUTE/2+0.19),0.13,-LONGUEUR/2);
+    monde.add(bordure);
+    const piste = new THREE.Mesh(new THREE.PlaneGeometry(1.7,LONGUEUR),
+      new THREE.MeshStandardMaterial({color:0x2e7d5b, roughness:0.6, transparent:true, opacity:0.5}));
+    piste.rotation.x = -Math.PI/2;
+    piste.position.set(cote*(LARGEUR_ROUTE/2-0.95),0.012,-LONGUEUR/2);
+    piste.receiveShadow = true; monde.add(piste);
+  });
+})();
+
+/* Platanes parisiens + lampadaires, instanciés */
+const matPoteau = new THREE.MeshStandardMaterial({color:0x2c343c, roughness:0.55, metalness:0.55});
+(function arbresEtLampadaires(){
+  const dummy = new THREE.Object3D();
+  const troncs = [], couronnes = [];
+  for(let z=12; z<LONGUEUR; z+=18){
+    [-1,1].forEach(function(cote){
+      const zz = z + (cote>0 ? 9 : 0);
+      if(zz>=LONGUEUR) return;
+      const x = cote*(LARGEUR_ROUTE/2+3.3);
+      troncs.push([x,-zz]);
+      couronnes.push([x,4.6,-zz,1.55]);
+      couronnes.push([x+0.85,3.9,-zz+0.5,1.05]);
+      couronnes.push([x-0.8,4.0,-zz-0.55,1.0]);
+    });
+  }
+  const instTroncs = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.13,0.22,3.6,7),
+    new THREE.MeshStandardMaterial({color:0x6b5138, roughness:1}), troncs.length);
+  troncs.forEach(function(p,i){
+    dummy.position.set(p[0],1.8,p[1]); dummy.rotation.set(0,0,(Math.random()-0.5)*0.05);
+    dummy.scale.set(1,1,1); dummy.updateMatrix(); instTroncs.setMatrixAt(i,dummy.matrix);
+  });
+  instTroncs.castShadow = true; monde.add(instTroncs);
+  const instCour = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1,1),
+    new THREE.MeshStandardMaterial({roughness:0.95, flatShading:true}), couronnes.length);
+  const verts = [0x3d7a35,0x4c8a3a,0x356b30,0x5d9440,0x7a9a3e];
+  couronnes.forEach(function(p,i){
+    dummy.position.set(p[0],p[1],p[2]); dummy.rotation.set(i*1.7,i*2.3,0);
+    dummy.scale.set(p[3],p[3]*0.88,p[3]); dummy.updateMatrix();
+    instCour.setMatrixAt(i,dummy.matrix);
+    instCour.setColorAt(i, new THREE.Color(verts[i%verts.length]));
+  });
+  if(instCour.instanceColor) instCour.instanceColor.needsUpdate = true;
+  instCour.castShadow = true; monde.add(instCour);
+  // lampadaires : poteau, bras, globe (mêmes positions que le halo existant)
+  const lampes = [];
+  for(let z=14; z<LONGUEUR; z+=26){
+    lampes.push([-(LARGEUR_ROUTE/2+0.7),-z-6,-1]);
+    lampes.push([ (LARGEUR_ROUTE/2+0.7),-z-19,1]);
+  }
+  function inst(geo,mat,placer){
+    const m = new THREE.InstancedMesh(geo,mat,lampes.length);
+    lampes.forEach(function(p,i){ placer(p); dummy.updateMatrix(); m.setMatrixAt(i,dummy.matrix); });
+    monde.add(m); return m;
+  }
+  inst(new THREE.CylinderGeometry(0.07,0.11,6,7), matPoteau, function(p){
+    dummy.position.set(p[0],3,p[1]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); });
+  inst(new THREE.BoxGeometry(1.6,0.09,0.09), matPoteau, function(p){
+    dummy.position.set(p[0]-p[2]*0.8,6,p[1]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); });
+  inst(new THREE.SphereGeometry(0.23,10,10),
+    new THREE.MeshStandardMaterial({color:0xfff6c9, emissive:0xffedb0, emissiveIntensity:0.95}),
+    function(p){ dummy.position.set(p[0]-p[2]*1.55,5.88,p[1]); dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1); });
+})();
 
 
 /* ============================================================
@@ -426,8 +674,8 @@ const texSilhueta = (function(){
   let x=0;
   while(x<1024){
     const w=40+Math.random()*70, h=45+Math.random()*65;
-    g.fillStyle="rgba(52,74,99,.85)"; g.fillRect(x,128-h,w,h);
-    g.fillStyle="rgba(38,56,78,.9)";                       // telhado inclinado
+    g.fillStyle="rgba(96,84,104,.8)"; g.fillRect(x,128-h,w,h);
+    g.fillStyle="rgba(70,66,88,.88)";                       // telhado inclinado
     g.beginPath(); g.moveTo(x-3,128-h); g.lineTo(x+w/2,128-h-16); g.lineTo(x+w+3,128-h); g.fill();
     g.fillStyle="rgba(255,233,163,.8)";                    // janelinhas
     for(let i=0;i<7;i++) g.fillRect(x+5+Math.random()*(w-12), 128-h+8+Math.random()*(h-18), 3, 4);
@@ -464,7 +712,7 @@ for(let i=0;i<NB_POEIRA;i++){
   poeiraPos[i*3+2]=(Math.random()-0.5)*80;
 }
 poeiraGeo.setAttribute("position", new THREE.BufferAttribute(poeiraPos,3));
-const poeira=new THREE.Points(poeiraGeo, new THREE.PointsMaterial({map:texGlowPacote, color:0xfff3cf, size:0.15, transparent:true, opacity:0.4, depthWrite:false, blending:THREE.AdditiveBlending}));
+const poeira=new THREE.Points(poeiraGeo, new THREE.PointsMaterial({map:texGlowPacote, color:0xfff3cf, size:0.05, transparent:true, opacity:0.18, depthWrite:false, blending:THREE.AdditiveBlending}));
 scene.add(poeira);
 
 /* --- Heat haze: faixas translucidas tremulando sobre o asfalto quente --- */
@@ -505,7 +753,7 @@ scene.add(flareOnibus);
 let suspensaoY=0, suspensaoVel=0, exposicaoAtual=1.32;
 function majPacoteVisual(dt, maintenant, cameraZ, px, vit, estNuit, estPluie){
   // auto exposure: brilho respira entre dia, chuva e noite
-  const alvo = estNuit ? 1.05 : (estPluie ? 1.32 : 1.48);
+  const alvo = estNuit ? 1.05 : (estPluie ? 1.14 : 1.3);
   exposicaoAtual += (alvo-exposicaoAtual)*Math.min(1,dt*1.6);
   renderer.toneMappingExposure = exposicaoAtual;
   // bloom dos postes e cones: fortes a noite, discretos de dia
@@ -522,8 +770,9 @@ function majPacoteVisual(dt, maintenant, cameraZ, px, vit, estNuit, estPluie){
   flareOnibus.position.set(px, 1.5, cameraZ-7);
   // airborne dust acompanha a camera e deriva
   poeira.position.set(px, 0, cameraZ-18);
+  ciel.position.set(px, 0, cameraZ-60);
   poeira.rotation.y = maintenant*0.000012;
-  poeira.material.opacity = estPluie ? 0.12 : 0.4;
+  poeira.material.opacity = estPluie ? 0.06 : 0.18;
   // heat haze: so sem chuva e de dia, tremulando
   calorMat.opacity = (!estPluie && !estNuit) ? 0.32 : 0;
   texCalor.offset.y = (maintenant*0.00022) % 1;
@@ -986,9 +1235,10 @@ function basculerPluie(){
   pluieActive = !pluieActive;
   pluie.visible = pluieActive;
   lentille.style.display = pluieActive ? "" : "none";
-  scene.background.set(pluieActive ? 0x87b5d6 : 0x6fc3f7);
-  scene.fog.color.set(pluieActive ? 0x9db8cc : 0xbfe3ff);
-  soleil.intensity = pluieActive ? 1.0 : 1.35;
+  if(!nuit) majCiel(pluieActive ? "pluie" : "jour");
+  scene.fog.color.set(nuit ? 0x0d1d33 : (pluieActive ? 0x9db4c0 : 0xe9c79c));
+  soleil.intensity = nuit ? 0.14 : (pluieActive ? 0.85 : 1.5);
+  soleil.color.set(pluieActive && !nuit ? 0xdfe8f0 : 0xffbe78);
   montrerMessage(pluieActive ? "🌧️ Pluie activée" : "☀️ Soleil !", 1.6);
 }
 document.getElementById("btn-pluie").addEventListener("pointerdown", function(e){
@@ -1003,9 +1253,9 @@ document.getElementById("btn-nuit").addEventListener("pointerdown", function(e){
   e.preventDefault(); e.stopPropagation();
   nuit = !nuit;
   this.textContent = nuit ? "☀️" : "🌙";
-  scene.background.set(nuit ? 0x0a1626 : (pluieActive?0x87b5d6:0x6fc3f7));
-  scene.fog.color.set(nuit ? 0x0d1d33 : (pluieActive?0x9db8cc:0xbfe3ff));
-  soleil.intensity = nuit ? 0.14 : (pluieActive?1.0:1.35);
+  majCiel(nuit ? "nuit" : (pluieActive ? "pluie" : "jour"));
+  scene.fog.color.set(nuit ? 0x0d1d33 : (pluieActive?0x9db4c0:0xe9c79c));
+  soleil.intensity = nuit ? 0.14 : (pluieActive?0.85:1.5);
   phares.intensity = nuit ? 2.4 : 0;
   montrerMessage(nuit ? "🌙 Nuit à Paris, phares allumés" : "☀️ Jour", 2);
 });
@@ -1290,7 +1540,7 @@ function boucle(maintenant){
     cameraZ
   );
   camera.lookAt(playerX*0.92 + (droite?1.4:0) - (gauche?1.4:0), 2.15, cameraZ-30);
-  soleil.position.set(playerX+60, 90, cameraZ-40);
+  soleil.position.set(playerX+72, 40, cameraZ-58);
   soleil.target.position.set(playerX, 0, cameraZ-40);
   soleil.target.updateMatrixWorld();
 
